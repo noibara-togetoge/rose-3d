@@ -8,6 +8,11 @@ import {
   SphericalShellBuffer,
 } from './collision';
 import type { RoseAssembly } from './roseBuilder';
+import {
+  compileFlowerHeadStage,
+  CultivarPottedKit,
+  FlowerHeadStage,
+} from './flowerPrototype';
 
 interface ChristianaPetalData {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
@@ -795,11 +800,21 @@ function createThornGeometry(): THREE.BufferGeometry {
  * - Delicate warm tangerine-gold stamen peek nestled deep inside the full-bloom ruffled rosette
  * - Kordes glossy deep-green ADR serrated foliage & graceful curved pedicel
  */
-export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAssembly {
-  const group = new THREE.Group();
-  group.name = 'ChristianaRoseRoot';
+interface ChristianaMaterials {
+  petalBands: THREE.MeshPhysicalMaterial[];
+  leafMaterial: THREE.MeshPhysicalMaterial;
+  stemMaterial: THREE.MeshPhysicalMaterial;
+  sepalMaterial: THREE.MeshPhysicalMaterial;
+  thornMaterial: THREE.MeshPhysicalMaterial;
+  filamentMat: THREE.MeshPhysicalMaterial;
+  antherMat: THREE.MeshPhysicalMaterial;
+  pistilStyleMat: THREE.MeshPhysicalMaterial;
+  pistilStigmaMat: THREE.MeshPhysicalMaterial;
+  discMat: THREE.MeshStandardMaterial;
+  dispose: () => void;
+}
 
-  const geometries: THREE.BufferGeometry[] = [];
+function createChristianaMaterials(maxAnisotropy: number): ChristianaMaterials {
   const materials: THREE.Material[] = [];
   const textureSets: ProceduralTextureSet[] = [];
 
@@ -809,7 +824,6 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
   const stemTextures = createStemTextures(maxAnisotropy);
   textureSets.push(petalTextures, sepalTextures, leafTextures, stemTextures);
 
-  // === 5 Smooth Subsurface Material Bands (glowing rose-pink heart -> warm pearl-white outer) ===
   const BAND_COUNT = 5;
   const petalBands: THREE.MeshPhysicalMaterial[] = [];
   const innerEmissive = new THREE.Color('#cf4c76');
@@ -850,7 +864,6 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
     materials.push(mat);
   }
 
-  // Glossy deep forest-green Kordes foliage
   const leafMaterial = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#e6f2e2'),
     map: leafTextures.map,
@@ -910,7 +923,6 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
   });
   materials.push(thornMaterial);
 
-  // Subtle warm tangerine-amber stamen peek deep in full-bloom heart (Photo 1)
   const filamentMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#e88424'),
     emissive: new THREE.Color('#5a2002'),
@@ -950,17 +962,54 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
   });
   materials.push(pistilStigmaMat);
 
-  // === Flower Head Group ===
+  const discMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#cb667c'),
+    emissive: new THREE.Color('#541a2a'),
+    emissiveIntensity: 0.38,
+    roughness: 0.85,
+    metalness: 0.0,
+  });
+  materials.push(discMat);
+
+  return {
+    petalBands,
+    leafMaterial,
+    stemMaterial,
+    sepalMaterial,
+    thornMaterial,
+    filamentMat,
+    antherMat,
+    pistilStyleMat,
+    pistilStigmaMat,
+    discMat,
+    dispose: () => {
+      materials.forEach((m) => m.dispose());
+      textureSets.forEach((t) => t.dispose());
+    },
+  };
+}
+
+interface ChristianaHeadLod {
+  segsU: number;
+  segsV: number;
+  sepalSegsU: number;
+  sepalSegsV: number;
+  stamenCount: number;
+  pistilCount: number;
+  shellCols: number;
+  shellRows: number;
+  lowPolyStamen: boolean;
+}
+
+function buildChristianaFlowerHead(mats: ChristianaMaterials, lod: ChristianaHeadLod) {
+  const geometries: THREE.BufferGeometry[] = [];
   const flowerHead = new THREE.Group();
   flowerHead.name = 'ChristianaFlowerHead';
-  flowerHead.position.set(0, 0.42, 0);
-  group.add(flowerHead);
 
-  // 76 golden-angle spiral rounded-cup petals with high rim smoothness (`segsU = 28`)
+  const BAND_COUNT = mats.petalBands.length;
   const rng = mulberry32(2013);
   const petals: ChristianaPetalData[] = [];
-  const segsU = 28;
-  const segsV = 18;
+  const { segsU, segsV, sepalSegsU, sepalSegsV } = lod;
 
   for (let i = 0; i < PETAL_COUNT; i++) {
     const t = i / (PETAL_COUNT - 1);
@@ -970,7 +1019,7 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
     geometries.push(geo);
 
     const bandIdx = Math.min(BAND_COUNT - 1, Math.floor(t * BAND_COUNT));
-    const mesh = new THREE.Mesh(geo, petalBands[bandIdx]);
+    const mesh = new THREE.Mesh(geo, mats.petalBands[bandIdx]);
     mesh.name = `ChristianaPetal_${i}`;
     mesh.rotation.y = angle;
     mesh.castShadow = true;
@@ -998,41 +1047,31 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
     });
   }
 
-  // Receptacle / hip
   const receptacleProfile = getChristianaReceptacleProfile();
-  const receptacleGeo = new THREE.LatheGeometry(receptacleProfile, 32);
+  const receptacleGeo = new THREE.LatheGeometry(receptacleProfile, lod.lowPolyStamen ? 18 : 32);
   receptacleGeo.computeVertexNormals();
   geometries.push(receptacleGeo);
-  const receptacleMesh = new THREE.Mesh(receptacleGeo, stemMaterial);
+  const receptacleMesh = new THREE.Mesh(receptacleGeo, mats.stemMaterial);
   receptacleMesh.name = 'Receptacle';
   receptacleMesh.castShadow = true;
   receptacleMesh.receiveShadow = true;
   flowerHead.add(receptacleMesh);
 
-  const discGeo = new THREE.CylinderGeometry(0.265, 0.2, 0.09, 28);
+  const discGeo = new THREE.CylinderGeometry(0.265, 0.2, 0.09, lod.lowPolyStamen ? 16 : 28);
   geometries.push(discGeo);
-  const discMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#cb667c'),
-    emissive: new THREE.Color('#541a2a'),
-    emissiveIntensity: 0.38,
-    roughness: 0.85,
-    metalness: 0.0,
-  });
-  materials.push(discMat);
-  const discMesh = new THREE.Mesh(discGeo, discMat);
+  const discMesh = new THREE.Mesh(discGeo, mats.discMat);
   discMesh.name = 'NectarDisc';
   discMesh.position.set(0, 0.012, 0);
   flowerHead.add(discMesh);
 
-  // === Subtle Warm Apricot-Orange Stamen & Pistil Core (tucked deep inside full-bloom rosette) ===
   const stamenGroup = new THREE.Group();
   stamenGroup.name = 'StamenAndPistilCluster';
   flowerHead.add(stamenGroup);
 
-  const STAMEN_COUNT = 38;
+  const STAMEN_COUNT = lod.stamenCount;
   const stamenSpecs: StamenSpec[] = [];
   for (let i = 0; i < STAMEN_COUNT; i++) {
-    const frac = i / (STAMEN_COUNT - 1);
+    const frac = i / Math.max(1, STAMEN_COUNT - 1);
     stamenSpecs.push({
       angle: i * GOLDEN_ANGLE + (rng() - 0.5) * 0.14,
       ringFrac: frac,
@@ -1044,19 +1083,26 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
     });
   }
 
-  const filamentGeo = new THREE.CylinderGeometry(0.0034, 0.0056, 1.0, 6);
+  const filamentGeo = new THREE.CylinderGeometry(
+    0.0034,
+    0.0056,
+    1.0,
+    lod.lowPolyStamen ? 4 : 6
+  );
   filamentGeo.translate(0, 0.5, 0);
   geometries.push(filamentGeo);
 
-  const antherGeo = new THREE.CapsuleGeometry(0.0115, 0.014, 5, 8);
+  const antherGeo = lod.lowPolyStamen
+    ? new THREE.IcosahedronGeometry(0.013, 0)
+    : new THREE.CapsuleGeometry(0.0115, 0.014, 5, 8);
   antherGeo.scale(1.12, 0.85, 0.95);
   geometries.push(antherGeo);
 
-  const filamentInst = new THREE.InstancedMesh(filamentGeo, filamentMat, STAMEN_COUNT);
+  const filamentInst = new THREE.InstancedMesh(filamentGeo, mats.filamentMat, STAMEN_COUNT);
   filamentInst.name = 'StamenFilaments';
   stamenGroup.add(filamentInst);
 
-  const antherInst = new THREE.InstancedMesh(antherGeo, antherMat, STAMEN_COUNT);
+  const antherInst = new THREE.InstancedMesh(antherGeo, mats.antherMat, STAMEN_COUNT);
   antherInst.name = 'StamenAnthers';
   const tmpColor = new THREE.Color();
   for (let i = 0; i < STAMEN_COUNT; i++) {
@@ -1072,10 +1118,10 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
   if (antherInst.instanceColor) antherInst.instanceColor.needsUpdate = true;
   stamenGroup.add(antherInst);
 
-  const PISTIL_COUNT = 14;
+  const PISTIL_COUNT = lod.pistilCount;
   const pistilSpecs: PistilSpec[] = [];
   for (let i = 0; i < PISTIL_COUNT; i++) {
-    const f = i / PISTIL_COUNT;
+    const f = i / Math.max(1, PISTIL_COUNT);
     pistilSpecs.push({
       angle: i * GOLDEN_ANGLE * 1.05,
       radius: Math.sqrt(f) * 0.036,
@@ -1083,28 +1129,34 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
       lean: Math.sqrt(f) * 0.12 + (rng() - 0.5) * 0.04,
     });
   }
-  const styleGeo = new THREE.CylinderGeometry(0.0038, 0.0054, 1.0, 6);
+  const styleGeo = new THREE.CylinderGeometry(
+    0.0038,
+    0.0054,
+    1.0,
+    lod.lowPolyStamen ? 4 : 6
+  );
   styleGeo.translate(0, 0.5, 0);
   geometries.push(styleGeo);
-  const stigmaGeo = new THREE.SphereGeometry(0.009, 8, 6);
+  const stigmaGeo = lod.lowPolyStamen
+    ? new THREE.IcosahedronGeometry(0.009, 0)
+    : new THREE.SphereGeometry(0.009, 8, 6);
   stigmaGeo.scale(1.1, 0.72, 1.1);
   geometries.push(stigmaGeo);
 
-  const styleInst = new THREE.InstancedMesh(styleGeo, pistilStyleMat, PISTIL_COUNT);
+  const styleInst = new THREE.InstancedMesh(styleGeo, mats.pistilStyleMat, PISTIL_COUNT);
   styleInst.name = 'PistilStyles';
   stamenGroup.add(styleInst);
 
-  const stigmaInst = new THREE.InstancedMesh(stigmaGeo, pistilStigmaMat, PISTIL_COUNT);
+  const stigmaInst = new THREE.InstancedMesh(stigmaGeo, mats.pistilStigmaMat, PISTIL_COUNT);
   stigmaInst.name = 'PistilStigmas';
   stamenGroup.add(stigmaInst);
 
-  // 5 Sepals
   const sepals: SepalData[] = [];
   for (let i = 0; i < 5; i++) {
     const angle = (i / 5) * Math.PI * 2 + 0.45;
-    const sGeo = createSepalGeometry(8, 16);
+    const sGeo = createSepalGeometry(sepalSegsU, sepalSegsV);
     geometries.push(sGeo);
-    const sMesh = new THREE.Mesh(sGeo, sepalMaterial);
+    const sMesh = new THREE.Mesh(sGeo, mats.sepalMaterial);
     sMesh.name = `Sepal_${i}`;
     sMesh.rotation.y = angle;
     sMesh.castShadow = true;
@@ -1116,10 +1168,269 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
       lengthScale: 0.94 + rng() * 0.14,
       widthScale: 0.92 + rng() * 0.18,
       curlJitter: (rng() - 0.5) * 0.18,
-      segsU: 8,
-      segsV: 16,
+      segsU: sepalSegsU,
+      segsV: sepalSegsV,
     });
   }
+
+  const shellBuffer = new SphericalShellBuffer(-0.18, lod.shellCols, lod.shellRows, -0.45, 1.45);
+  const flowerCollisionMeshes: THREE.Mesh[] = [
+    receptacleMesh,
+    ...petals.map((p) => p.mesh),
+    ...sepals.map((s) => s.mesh),
+  ];
+
+  const dummyPos = new THREE.Vector3();
+  const dummyDir = new THREE.Vector3();
+  const dummyTip = new THREE.Vector3();
+  const dummyQuat = new THREE.Quaternion();
+  const dummyScale = new THREE.Vector3();
+  const dummyMat = new THREE.Matrix4();
+  const yUp = new THREE.Vector3(0, 1, 0);
+
+  function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
+    const stamenSpread = smoothstep(0.68, 1.0, bloom);
+    const heightScale = lerp(0.48, 0.92, smoothstep(0.62, 1.0, bloom));
+    let clampedCount = 0;
+
+    stamenGroup.visible = bloom > 0.62;
+
+    for (let i = 0; i < STAMEN_COUNT; i++) {
+      const sp = stamenSpecs[i];
+      const baseR = lerp(0.014, lerp(0.024, 0.052, sp.ringFrac), stamenSpread);
+      const bx = Math.sin(sp.angle) * baseR;
+      const bz = Math.cos(sp.angle) * baseR;
+      const by = 0.055;
+
+      const lean =
+        lerp(0.03, lerp(0.08, 0.24, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
+      const dirAngle = sp.angle + sp.swayJitter;
+      dummyDir
+        .set(
+          Math.sin(lean) * Math.sin(dirAngle),
+          Math.cos(lean),
+          Math.sin(lean) * Math.cos(dirAngle)
+        )
+        .normalize();
+
+      let len = sp.height * heightScale;
+      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+
+      const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
+      if (innerBound < 1e5) {
+        const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
+        const maxAllowed = Math.max(0.02, innerBound - 0.02);
+        if (tipRad > maxAllowed) {
+          const shrink = Math.max(0.2, maxAllowed / tipRad);
+          len *= shrink;
+          dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+          clampedCount++;
+        }
+      }
+
+      dummyPos.set(bx, by, bz);
+      dummyQuat.setFromUnitVectors(yUp, dummyDir);
+      dummyScale.set(1, len, 1);
+      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+      filamentInst.setMatrixAt(i, dummyMat);
+
+      dummyScale.setScalar(sp.antherScale * lerp(0.45, 0.95, smoothstep(0.66, 0.98, bloom)));
+      dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.3));
+      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
+      antherInst.setMatrixAt(i, dummyMat);
+    }
+
+    filamentInst.instanceMatrix.needsUpdate = true;
+    antherInst.instanceMatrix.needsUpdate = true;
+
+    const pistilScale = lerp(0.5, 0.88, smoothstep(0.62, 1.0, bloom));
+    for (let i = 0; i < PISTIL_COUNT; i++) {
+      const ps = pistilSpecs[i];
+      const bx = Math.sin(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
+      const bz = Math.cos(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
+      const by = 0.055;
+      const lean = ps.lean * lerp(0.3, 1.0, stamenSpread);
+
+      dummyDir
+        .set(
+          Math.sin(lean) * Math.sin(ps.angle),
+          Math.cos(lean),
+          Math.sin(lean) * Math.cos(ps.angle)
+        )
+        .normalize();
+
+      const len = ps.height * pistilScale;
+      dummyPos.set(bx, by, bz);
+      dummyQuat.setFromUnitVectors(yUp, dummyDir);
+      dummyScale.set(1, len, 1);
+      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+      styleInst.setMatrixAt(i, dummyMat);
+
+      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+      dummyScale.setScalar(lerp(0.5, 0.9, stamenSpread));
+      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
+      stigmaInst.setMatrixAt(i, dummyMat);
+    }
+
+    styleInst.instanceMatrix.needsUpdate = true;
+    stigmaInst.instanceMatrix.needsUpdate = true;
+
+    return clampedCount;
+  }
+
+  function updateHead(bloom: number) {
+    const b = clamp01(bloom);
+    shellBuffer.setMode('cylindrical');
+    shellBuffer.clear();
+    shellBuffer.addLatheReceptacle(receptacleProfile, 0.008);
+
+    let petalAdjustments = 0;
+    let petalMaxPush = 0;
+
+    for (let i = 0; i < petals.length; i++) {
+      const p = petals[i];
+      updateChristianaPetalGeometry(p, b);
+
+      const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const cols = p.segsU + 1;
+      const rows = p.segsV + 1;
+
+      if (i > 0) {
+        const res = shellBuffer.enforceOuterClearance(
+          arr,
+          cols,
+          rows,
+          p.angle,
+          0.0044,
+          0.14,
+          1,
+          1
+        );
+        petalAdjustments += res.adjusted;
+        if (res.maxPush > petalMaxPush) petalMaxPush = res.maxPush;
+        if (res.adjusted > 0) posAttr.needsUpdate = true;
+      }
+
+      p.mesh.geometry.computeVertexNormals();
+
+      const idxAttr = p.mesh.geometry.getIndex();
+      if (idxAttr) {
+        shellBuffer.addPetalMeshTriangles(
+          arr,
+          idxAttr.array as Uint16Array | Uint32Array,
+          p.angle,
+          true,
+          i < 16,
+          0.0
+        );
+      }
+    }
+
+    const stamenClamped = updateStamensAndPistils(b, shellBuffer);
+
+    let sepalAdjustments = 0;
+    let sepalMaxPush = 0;
+    for (let i = 0; i < sepals.length; i++) {
+      const s = sepals[i];
+      updateSepalGeometry(s, b);
+
+      const posAttr = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const cols = s.segsU + 1;
+      const rows = s.segsV + 1;
+
+      const res = shellBuffer.enforceOuterClearance(
+        arr,
+        cols,
+        rows,
+        s.angle,
+        0.02,
+        0.48,
+        1,
+        1
+      );
+      sepalAdjustments += res.adjusted;
+      if (res.maxPush > sepalMaxPush) sepalMaxPush = res.maxPush;
+      if (res.adjusted > 0) posAttr.needsUpdate = true;
+      s.mesh.geometry.computeVertexNormals();
+    }
+
+    return {
+      petalAdjustments,
+      petalMaxPush,
+      sepalAdjustments,
+      sepalMaxPush,
+      stamenClamped,
+    };
+  }
+
+  return {
+    flowerHead,
+    flowerCollisionMeshes,
+    updateHead,
+    dispose: () => {
+      geometries.forEach((g) => g.dispose());
+    },
+  };
+}
+
+export function createChristianaPottedKit(maxAnisotropy = 8): CultivarPottedKit {
+  const mats = createChristianaMaterials(maxAnisotropy);
+  return {
+    leafMaterial: mats.leafMaterial,
+    stemMaterial: mats.stemMaterial,
+    thornMaterial: mats.thornMaterial,
+    createStage: (initialBloom: number): FlowerHeadStage => {
+      const built = buildChristianaFlowerHead(mats, {
+        segsU: 10,
+        segsV: 7,
+        sepalSegsU: 4,
+        sepalSegsV: 8,
+        stamenCount: 16,
+        pistilCount: 6,
+        shellCols: 90,
+        shellRows: 70,
+        lowPolyStamen: true,
+      });
+      built.updateHead(initialBloom);
+      return compileFlowerHeadStage(
+        built.flowerHead,
+        (b) => {
+          built.updateHead(b);
+        },
+        built.dispose,
+        -0.72
+      );
+    },
+    dispose: mats.dispose,
+  };
+}
+
+export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAssembly {
+  const group = new THREE.Group();
+  group.name = 'ChristianaRoseRoot';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+
+  const mats = createChristianaMaterials(maxAnisotropy);
+  const { leafMaterial, stemMaterial, thornMaterial } = mats;
+
+  const head = buildChristianaFlowerHead(mats, {
+    segsU: 28,
+    segsV: 18,
+    sepalSegsU: 8,
+    sepalSegsV: 16,
+    stamenCount: 38,
+    pistilCount: 14,
+    shellCols: 180,
+    shellRows: 140,
+    lowPolyStamen: false,
+  });
+  const { flowerHead, flowerCollisionMeshes } = head;
+  flowerHead.position.set(0, 0.42, 0);
+  group.add(flowerHead);
 
   flowerHead.rotation.x = 0.13;
   flowerHead.rotation.z = -0.05;
@@ -1234,21 +1545,6 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
     });
   });
 
-  const shellBuffer = new SphericalShellBuffer(-0.18, 180, 140, -0.45, 1.45);
-  const flowerCollisionMeshes: THREE.Mesh[] = [
-    receptacleMesh,
-    ...petals.map((p) => p.mesh),
-    ...sepals.map((s) => s.mesh),
-  ];
-
-  const dummyPos = new THREE.Vector3();
-  const dummyDir = new THREE.Vector3();
-  const dummyTip = new THREE.Vector3();
-  const dummyQuat = new THREE.Quaternion();
-  const dummyScale = new THREE.Vector3();
-  const dummyMat = new THREE.Matrix4();
-  const yUp = new THREE.Vector3(0, 1, 0);
-
   let lastStats: CollisionStats = {
     petalAdjustments: 0,
     petalMaxPush: 0,
@@ -1258,179 +1554,11 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
     leafAdjustments: 0,
   };
 
-  function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
-    // Tucked deeply inside the ruffled pink rosette; only a delicate warm orange glint
-    // shows between inner petals near full bloom (matching Photo 1!).
-    const stamenSpread = smoothstep(0.68, 1.0, bloom);
-    const heightScale = lerp(0.48, 0.92, smoothstep(0.62, 1.0, bloom));
-    let clampedCount = 0;
-
-    stamenGroup.visible = bloom > 0.62;
-
-    for (let i = 0; i < STAMEN_COUNT; i++) {
-      const sp = stamenSpecs[i];
-      const baseR = lerp(0.014, lerp(0.024, 0.052, sp.ringFrac), stamenSpread);
-      const bx = Math.sin(sp.angle) * baseR;
-      const bz = Math.cos(sp.angle) * baseR;
-      const by = 0.055;
-
-      const lean =
-        lerp(0.03, lerp(0.08, 0.24, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
-      const dirAngle = sp.angle + sp.swayJitter;
-      dummyDir
-        .set(
-          Math.sin(lean) * Math.sin(dirAngle),
-          Math.cos(lean),
-          Math.sin(lean) * Math.cos(dirAngle)
-        )
-        .normalize();
-
-      let len = sp.height * heightScale;
-      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-
-      const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
-      if (innerBound < 1e5) {
-        const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
-        const maxAllowed = Math.max(0.02, innerBound - 0.02);
-        if (tipRad > maxAllowed) {
-          const shrink = Math.max(0.2, maxAllowed / tipRad);
-          len *= shrink;
-          dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-          clampedCount++;
-        }
-      }
-
-      dummyPos.set(bx, by, bz);
-      dummyQuat.setFromUnitVectors(yUp, dummyDir);
-      dummyScale.set(1, len, 1);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      filamentInst.setMatrixAt(i, dummyMat);
-
-      dummyScale.setScalar(sp.antherScale * lerp(0.45, 0.95, smoothstep(0.66, 0.98, bloom)));
-      dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.3));
-      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
-      antherInst.setMatrixAt(i, dummyMat);
-    }
-
-    filamentInst.instanceMatrix.needsUpdate = true;
-    antherInst.instanceMatrix.needsUpdate = true;
-
-    const pistilScale = lerp(0.5, 0.88, smoothstep(0.62, 1.0, bloom));
-    for (let i = 0; i < PISTIL_COUNT; i++) {
-      const ps = pistilSpecs[i];
-      const bx = Math.sin(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
-      const bz = Math.cos(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
-      const by = 0.055;
-      const lean = ps.lean * lerp(0.3, 1.0, stamenSpread);
-
-      dummyDir
-        .set(
-          Math.sin(lean) * Math.sin(ps.angle),
-          Math.cos(lean),
-          Math.sin(lean) * Math.cos(ps.angle)
-        )
-        .normalize();
-
-      const len = ps.height * pistilScale;
-      dummyPos.set(bx, by, bz);
-      dummyQuat.setFromUnitVectors(yUp, dummyDir);
-      dummyScale.set(1, len, 1);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      styleInst.setMatrixAt(i, dummyMat);
-
-      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-      dummyScale.setScalar(lerp(0.5, 0.9, stamenSpread));
-      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
-      stigmaInst.setMatrixAt(i, dummyMat);
-    }
-
-    styleInst.instanceMatrix.needsUpdate = true;
-    stigmaInst.instanceMatrix.needsUpdate = true;
-
-    return clampedCount;
-  }
-
   let currentBloom = clamp01(initialBloom);
 
   function setBloom(bloom: number): void {
     currentBloom = clamp01(bloom);
-
-    shellBuffer.setMode('cylindrical');
-    shellBuffer.clear();
-    shellBuffer.addLatheReceptacle(receptacleProfile, 0.008);
-
-    let petalAdjustments = 0;
-    let petalMaxPush = 0;
-
-    // 76 silky thin petals packed tightly: crisp 0.0044 clearance keeps cup plump & natural
-    for (let i = 0; i < petals.length; i++) {
-      const p = petals[i];
-      updateChristianaPetalGeometry(p, currentBloom);
-
-      const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const cols = p.segsU + 1;
-      const rows = p.segsV + 1;
-
-      if (i > 0) {
-        const res = shellBuffer.enforceOuterClearance(
-          arr,
-          cols,
-          rows,
-          p.angle,
-          0.0044,
-          0.14,
-          1,
-          1
-        );
-        petalAdjustments += res.adjusted;
-        if (res.maxPush > petalMaxPush) petalMaxPush = res.maxPush;
-        if (res.adjusted > 0) posAttr.needsUpdate = true;
-      }
-
-      p.mesh.geometry.computeVertexNormals();
-
-      const idxAttr = p.mesh.geometry.getIndex();
-      if (idxAttr) {
-        shellBuffer.addPetalMeshTriangles(
-          arr,
-          idxAttr.array as Uint16Array | Uint32Array,
-          p.angle,
-          true,
-          i < 16,
-          0.0
-        );
-      }
-    }
-
-    const stamenClamped = updateStamensAndPistils(currentBloom, shellBuffer);
-
-    let sepalAdjustments = 0;
-    let sepalMaxPush = 0;
-    for (let i = 0; i < sepals.length; i++) {
-      const s = sepals[i];
-      updateSepalGeometry(s, currentBloom);
-
-      const posAttr = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const cols = s.segsU + 1;
-      const rows = s.segsV + 1;
-
-      const res = shellBuffer.enforceOuterClearance(
-        arr,
-        cols,
-        rows,
-        s.angle,
-        0.02,
-        0.48,
-        1,
-        1
-      );
-      sepalAdjustments += res.adjusted;
-      if (res.maxPush > sepalMaxPush) sepalMaxPush = res.maxPush;
-      if (res.adjusted > 0) posAttr.needsUpdate = true;
-      s.mesh.geometry.computeVertexNormals();
-    }
+    const headStats = head.updateHead(currentBloom);
 
     group.updateMatrixWorld(true);
     const leafAdjustments = resolveLeafCollisions(
@@ -1442,11 +1570,7 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
     );
 
     lastStats = {
-      petalAdjustments,
-      petalMaxPush,
-      sepalAdjustments,
-      sepalMaxPush,
-      stamenClamped,
+      ...headStats,
       leafAdjustments,
     };
   }
@@ -1459,9 +1583,10 @@ export function buildChristianaRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
     getBloom: () => currentBloom,
     getCollisionStats: () => ({ ...lastStats }),
     dispose: () => {
+      head.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
-      textureSets.forEach((t) => t.dispose());
+      mats.dispose();
     },
   };
 }

@@ -11,6 +11,11 @@ import {
   SphericalShellBuffer,
 } from './collision';
 import type { RoseAssembly } from './roseBuilder';
+import {
+  compileFlowerHeadStage,
+  CultivarPottedKit,
+  FlowerHeadStage,
+} from './flowerPrototype';
 
 interface PeacePetalData {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
@@ -731,18 +736,24 @@ function createThornGeometry(): THREE.BufferGeometry {
  * - Tall proud high-centered spiral cone framed by wide reflexed star petals with rolled pink lips
  * - Glossy deep emerald-green Meilland foliage with subtle bronze-mahogany margins
  */
-export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAssembly {
-  const group = new THREE.Group();
-  group.name = 'EnchantedPeaceRoseRoot';
+interface PeaceMaterials {
+  petalBands: THREE.MeshPhysicalMaterial[];
+  leafMaterial: THREE.MeshPhysicalMaterial;
+  stemMaterial: THREE.MeshPhysicalMaterial;
+  sepalMaterial: THREE.MeshPhysicalMaterial;
+  thornMaterial: THREE.MeshPhysicalMaterial;
+  filamentMat: THREE.MeshPhysicalMaterial;
+  antherMat: THREE.MeshPhysicalMaterial;
+  pistilStyleMat: THREE.MeshPhysicalMaterial;
+  pistilStigmaMat: THREE.MeshPhysicalMaterial;
+  discMat: THREE.MeshStandardMaterial;
+  dispose: () => void;
+}
 
-  const geometries: THREE.BufferGeometry[] = [];
+function createPeaceMaterials(maxAnisotropy: number): PeaceMaterials {
   const materials: THREE.Material[] = [];
   const textureSets: ProceduralTextureSet[] = [];
 
-  // 3 distinct whorl texture bands:
-  // Band 0 (inner cone): golden-apricot belly + crisp coral-pink lip
-  // Band 1 (mid exhibition): lemon-cream belly + medium salmon-pink picotee
-  // Band 2 (outer guard): yellow claw + wide painterly coral-rose veined blush
   const innerTex = createEnchantedPeacePetalTextures(maxAnisotropy, {
     whorlFactor: 0.08,
     seedOffset: 0,
@@ -760,7 +771,6 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
   const stemTextures = createStemTextures(maxAnisotropy);
   textureSets.push(innerTex, midTex, outerTex, sepalTextures, leafTextures, stemTextures);
 
-  // === 3 Smooth Subsurface Whorl Materials ===
   const petalBands: THREE.MeshPhysicalMaterial[] = [
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#ffffff'),
@@ -819,7 +829,6 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
   ];
   materials.push(...petalBands);
 
-  // High-gloss Meilland dark green foliage with bronze-red margin tint
   const leafMaterial = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#e4f0e0'),
     map: leafTextures.map,
@@ -879,7 +888,6 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
   });
   materials.push(thornMaterial);
 
-  // Sunny golden stamens (revealed when opened near full bloom)
   const filamentMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#f0ac22'),
     emissive: new THREE.Color('#4a2600'),
@@ -919,17 +927,53 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
   });
   materials.push(pistilStigmaMat);
 
-  // === Flower Head Group ===
+  const discMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#c88e24'),
+    emissive: new THREE.Color('#4d2e04'),
+    emissiveIntensity: 0.35,
+    roughness: 0.86,
+    metalness: 0.0,
+  });
+  materials.push(discMat);
+
+  return {
+    petalBands,
+    leafMaterial,
+    stemMaterial,
+    sepalMaterial,
+    thornMaterial,
+    filamentMat,
+    antherMat,
+    pistilStyleMat,
+    pistilStigmaMat,
+    discMat,
+    dispose: () => {
+      materials.forEach((m) => m.dispose());
+      textureSets.forEach((t) => t.dispose());
+    },
+  };
+}
+
+interface PeaceHeadLod {
+  segsU: number;
+  segsV: number;
+  sepalSegsU: number;
+  sepalSegsV: number;
+  stamenCount: number;
+  pistilCount: number;
+  shellCols: number;
+  shellRows: number;
+  lowPolyStamen: boolean;
+}
+
+function buildPeaceFlowerHead(mats: PeaceMaterials, lod: PeaceHeadLod) {
+  const geometries: THREE.BufferGeometry[] = [];
   const flowerHead = new THREE.Group();
   flowerHead.name = 'EnchantedPeaceFlowerHead';
-  flowerHead.position.set(0, 0.42, 0);
-  group.add(flowerHead);
 
-  // 40 golden-angle spiral high-centered exhibition hybrid-tea petals
-  const rng = mulberry32(201605); // Meilland 'Enchanted Peace' (2016)
+  const rng = mulberry32(201605);
   const petals: PeacePetalData[] = [];
-  const segsU = 26;
-  const segsV = 26;
+  const { segsU, segsV, sepalSegsU, sepalSegsV } = lod;
 
   for (let i = 0; i < PETAL_COUNT; i++) {
     const t = i / (PETAL_COUNT - 1);
@@ -938,7 +982,7 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
     geometries.push(geo);
 
     const bandIdx = t < 0.36 ? 0 : t < 0.68 ? 1 : 2;
-    const mesh = new THREE.Mesh(geo, petalBands[bandIdx]);
+    const mesh = new THREE.Mesh(geo, mats.petalBands[bandIdx]);
     mesh.name = `PeacePetal_${i}`;
     mesh.rotation.y = angle;
     mesh.castShadow = true;
@@ -964,42 +1008,31 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
     });
   }
 
-  // Receptacle / hip
   const receptacleProfile = getPeaceReceptacleProfile();
-  const receptacleGeo = new THREE.LatheGeometry(receptacleProfile, 32);
+  const receptacleGeo = new THREE.LatheGeometry(receptacleProfile, lod.lowPolyStamen ? 18 : 32);
   receptacleGeo.computeVertexNormals();
   geometries.push(receptacleGeo);
-  const receptacleMesh = new THREE.Mesh(receptacleGeo, stemMaterial);
+  const receptacleMesh = new THREE.Mesh(receptacleGeo, mats.stemMaterial);
   receptacleMesh.name = 'Receptacle';
   receptacleMesh.castShadow = true;
   receptacleMesh.receiveShadow = true;
   flowerHead.add(receptacleMesh);
 
-  // Warm golden-amber hypanthium floor
-  const discGeo = new THREE.CylinderGeometry(0.26, 0.195, 0.09, 28);
+  const discGeo = new THREE.CylinderGeometry(0.26, 0.195, 0.09, lod.lowPolyStamen ? 16 : 28);
   geometries.push(discGeo);
-  const discMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#c88e24'),
-    emissive: new THREE.Color('#4d2e04'),
-    emissiveIntensity: 0.35,
-    roughness: 0.86,
-    metalness: 0.0,
-  });
-  materials.push(discMat);
-  const discMesh = new THREE.Mesh(discGeo, discMat);
+  const discMesh = new THREE.Mesh(discGeo, mats.discMat);
   discMesh.name = 'NectarDisc';
   discMesh.position.set(0, 0.012, 0);
   flowerHead.add(discMesh);
 
-  // === Golden Stamens & Pistils ===
   const stamenGroup = new THREE.Group();
   stamenGroup.name = 'StamenAndPistilCluster';
   flowerHead.add(stamenGroup);
 
-  const STAMEN_COUNT = 74;
+  const STAMEN_COUNT = lod.stamenCount;
   const stamenSpecs: StamenSpec[] = [];
   for (let i = 0; i < STAMEN_COUNT; i++) {
-    const frac = i / (STAMEN_COUNT - 1);
+    const frac = i / Math.max(1, STAMEN_COUNT - 1);
     stamenSpecs.push({
       angle: i * GOLDEN_ANGLE + (rng() - 0.5) * 0.12,
       ringFrac: frac,
@@ -1011,19 +1044,26 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
     });
   }
 
-  const filamentGeo = new THREE.CylinderGeometry(0.004, 0.0068, 1.0, 6);
+  const filamentGeo = new THREE.CylinderGeometry(
+    0.004,
+    0.0068,
+    1.0,
+    lod.lowPolyStamen ? 4 : 6
+  );
   filamentGeo.translate(0, 0.5, 0);
   geometries.push(filamentGeo);
 
-  const antherGeo = new THREE.CapsuleGeometry(0.0145, 0.017, 5, 8);
+  const antherGeo = lod.lowPolyStamen
+    ? new THREE.IcosahedronGeometry(0.016, 0)
+    : new THREE.CapsuleGeometry(0.0145, 0.017, 5, 8);
   antherGeo.scale(1.16, 0.84, 0.95);
   geometries.push(antherGeo);
 
-  const filamentInst = new THREE.InstancedMesh(filamentGeo, filamentMat, STAMEN_COUNT);
+  const filamentInst = new THREE.InstancedMesh(filamentGeo, mats.filamentMat, STAMEN_COUNT);
   filamentInst.name = 'StamenFilaments';
   stamenGroup.add(filamentInst);
 
-  const antherInst = new THREE.InstancedMesh(antherGeo, antherMat, STAMEN_COUNT);
+  const antherInst = new THREE.InstancedMesh(antherGeo, mats.antherMat, STAMEN_COUNT);
   antherInst.name = 'StamenAnthers';
   const tmpColor = new THREE.Color();
   for (let i = 0; i < STAMEN_COUNT; i++) {
@@ -1039,10 +1079,10 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
   if (antherInst.instanceColor) antherInst.instanceColor.needsUpdate = true;
   stamenGroup.add(antherInst);
 
-  const PISTIL_COUNT = 20;
+  const PISTIL_COUNT = lod.pistilCount;
   const pistilSpecs: PistilSpec[] = [];
   for (let i = 0; i < PISTIL_COUNT; i++) {
-    const f = i / PISTIL_COUNT;
+    const f = i / Math.max(1, PISTIL_COUNT);
     pistilSpecs.push({
       angle: i * GOLDEN_ANGLE * 1.05,
       radius: Math.sqrt(f) * 0.056,
@@ -1050,28 +1090,34 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
       lean: Math.sqrt(f) * 0.16 + (rng() - 0.5) * 0.05,
     });
   }
-  const styleGeo = new THREE.CylinderGeometry(0.0044, 0.0064, 1.0, 6);
+  const styleGeo = new THREE.CylinderGeometry(
+    0.0044,
+    0.0064,
+    1.0,
+    lod.lowPolyStamen ? 4 : 6
+  );
   styleGeo.translate(0, 0.5, 0);
   geometries.push(styleGeo);
-  const stigmaGeo = new THREE.SphereGeometry(0.011, 8, 6);
+  const stigmaGeo = lod.lowPolyStamen
+    ? new THREE.IcosahedronGeometry(0.011, 0)
+    : new THREE.SphereGeometry(0.011, 8, 6);
   stigmaGeo.scale(1.1, 0.72, 1.1);
   geometries.push(stigmaGeo);
 
-  const styleInst = new THREE.InstancedMesh(styleGeo, pistilStyleMat, PISTIL_COUNT);
+  const styleInst = new THREE.InstancedMesh(styleGeo, mats.pistilStyleMat, PISTIL_COUNT);
   styleInst.name = 'PistilStyles';
   stamenGroup.add(styleInst);
 
-  const stigmaInst = new THREE.InstancedMesh(stigmaGeo, pistilStigmaMat, PISTIL_COUNT);
+  const stigmaInst = new THREE.InstancedMesh(stigmaGeo, mats.pistilStigmaMat, PISTIL_COUNT);
   stigmaInst.name = 'PistilStigmas';
   stamenGroup.add(stigmaInst);
 
-  // 5 Sepals
   const sepals: SepalData[] = [];
   for (let i = 0; i < 5; i++) {
     const angle = (i / 5) * Math.PI * 2 + 0.25;
-    const sGeo = createSepalGeometry(8, 16);
+    const sGeo = createSepalGeometry(sepalSegsU, sepalSegsV);
     geometries.push(sGeo);
-    const sMesh = new THREE.Mesh(sGeo, sepalMaterial);
+    const sMesh = new THREE.Mesh(sGeo, mats.sepalMaterial);
     sMesh.name = `Sepal_${i}`;
     sMesh.rotation.y = angle;
     sMesh.castShadow = true;
@@ -1083,10 +1129,269 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
       lengthScale: 0.94 + rng() * 0.14,
       widthScale: 0.92 + rng() * 0.18,
       curlJitter: (rng() - 0.5) * 0.2,
-      segsU: 8,
-      segsV: 16,
+      segsU: sepalSegsU,
+      segsV: sepalSegsV,
     });
   }
+
+  const shellBuffer = new SphericalShellBuffer(-0.18, lod.shellCols, lod.shellRows, -0.45, 1.55);
+  const flowerCollisionMeshes: THREE.Mesh[] = [
+    receptacleMesh,
+    ...petals.map((p) => p.mesh),
+    ...sepals.map((s) => s.mesh),
+  ];
+
+  const dummyPos = new THREE.Vector3();
+  const dummyDir = new THREE.Vector3();
+  const dummyTip = new THREE.Vector3();
+  const dummyQuat = new THREE.Quaternion();
+  const dummyScale = new THREE.Vector3();
+  const dummyMat = new THREE.Matrix4();
+  const yUp = new THREE.Vector3(0, 1, 0);
+
+  function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
+    const stamenSpread = smoothstep(0.56, 1.0, bloom);
+    const heightScale = lerp(0.62, 1.05, smoothstep(0.42, 0.95, bloom));
+    let clampedCount = 0;
+
+    stamenGroup.visible = bloom > 0.35;
+
+    for (let i = 0; i < STAMEN_COUNT; i++) {
+      const sp = stamenSpecs[i];
+      const baseR = lerp(0.026, lerp(0.058, 0.132, sp.ringFrac), stamenSpread);
+      const bx = Math.sin(sp.angle) * baseR;
+      const bz = Math.cos(sp.angle) * baseR;
+      const by = 0.055;
+
+      const lean =
+        lerp(0.05, lerp(0.16, 0.48, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
+      const dirAngle = sp.angle + sp.swayJitter;
+      dummyDir
+        .set(
+          Math.sin(lean) * Math.sin(dirAngle),
+          Math.cos(lean),
+          Math.sin(lean) * Math.cos(dirAngle)
+        )
+        .normalize();
+
+      let len = sp.height * heightScale;
+      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+
+      const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
+      if (innerBound < 1e5) {
+        const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
+        const maxAllowed = Math.max(0.03, innerBound - 0.032);
+        if (tipRad > maxAllowed) {
+          const shrink = Math.max(0.22, maxAllowed / tipRad);
+          len *= shrink;
+          dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+          clampedCount++;
+        }
+      }
+
+      dummyPos.set(bx, by, bz);
+      dummyQuat.setFromUnitVectors(yUp, dummyDir);
+      dummyScale.set(1, len, 1);
+      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+      filamentInst.setMatrixAt(i, dummyMat);
+
+      dummyScale.setScalar(sp.antherScale * lerp(0.5, 1.05, smoothstep(0.5, 0.92, bloom)));
+      dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.35));
+      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
+      antherInst.setMatrixAt(i, dummyMat);
+    }
+
+    filamentInst.instanceMatrix.needsUpdate = true;
+    antherInst.instanceMatrix.needsUpdate = true;
+
+    const pistilScale = lerp(0.58, 0.98, smoothstep(0.45, 0.95, bloom));
+    for (let i = 0; i < PISTIL_COUNT; i++) {
+      const ps = pistilSpecs[i];
+      const bx = Math.sin(ps.angle) * ps.radius * lerp(0.55, 1.0, stamenSpread);
+      const bz = Math.cos(ps.angle) * ps.radius * lerp(0.55, 1.0, stamenSpread);
+      const by = 0.055;
+      const lean = ps.lean * lerp(0.32, 1.0, stamenSpread);
+
+      dummyDir
+        .set(
+          Math.sin(lean) * Math.sin(ps.angle),
+          Math.cos(lean),
+          Math.sin(lean) * Math.cos(ps.angle)
+        )
+        .normalize();
+
+      const len = ps.height * pistilScale;
+      dummyPos.set(bx, by, bz);
+      dummyQuat.setFromUnitVectors(yUp, dummyDir);
+      dummyScale.set(1, len, 1);
+      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+      styleInst.setMatrixAt(i, dummyMat);
+
+      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+      dummyScale.setScalar(lerp(0.55, 1.0, stamenSpread));
+      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
+      stigmaInst.setMatrixAt(i, dummyMat);
+    }
+
+    styleInst.instanceMatrix.needsUpdate = true;
+    stigmaInst.instanceMatrix.needsUpdate = true;
+
+    return clampedCount;
+  }
+
+  function updateHead(bloom: number) {
+    const b = clamp01(bloom);
+    shellBuffer.setMode('cylindrical');
+    shellBuffer.clear();
+    shellBuffer.addLatheReceptacle(receptacleProfile, 0.008);
+
+    let petalAdjustments = 0;
+    let petalMaxPush = 0;
+
+    for (let i = 0; i < petals.length; i++) {
+      const p = petals[i];
+      updatePeacePetalGeometry(p, b);
+
+      const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const cols = p.segsU + 1;
+      const rows = p.segsV + 1;
+
+      if (i > 0) {
+        const res = shellBuffer.enforceOuterClearance(
+          arr,
+          cols,
+          rows,
+          p.angle,
+          0.0095,
+          b < 0.75 ? 0.28 : 0.18,
+          1,
+          1
+        );
+        petalAdjustments += res.adjusted;
+        if (res.maxPush > petalMaxPush) petalMaxPush = res.maxPush;
+        if (res.adjusted > 0) posAttr.needsUpdate = true;
+      }
+
+      p.mesh.geometry.computeVertexNormals();
+
+      const idxAttr = p.mesh.geometry.getIndex();
+      if (idxAttr) {
+        shellBuffer.addPetalMeshTriangles(
+          arr,
+          idxAttr.array as Uint16Array | Uint32Array,
+          p.angle,
+          true,
+          i < 12,
+          0.0
+        );
+      }
+    }
+
+    const stamenClamped = updateStamensAndPistils(b, shellBuffer);
+
+    let sepalAdjustments = 0;
+    let sepalMaxPush = 0;
+    for (let i = 0; i < sepals.length; i++) {
+      const s = sepals[i];
+      updateSepalGeometry(s, b);
+
+      const posAttr = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const cols = s.segsU + 1;
+      const rows = s.segsV + 1;
+
+      const res = shellBuffer.enforceOuterClearance(
+        arr,
+        cols,
+        rows,
+        s.angle,
+        0.02,
+        0.48,
+        1,
+        1
+      );
+      sepalAdjustments += res.adjusted;
+      if (res.maxPush > sepalMaxPush) sepalMaxPush = res.maxPush;
+      if (res.adjusted > 0) posAttr.needsUpdate = true;
+      s.mesh.geometry.computeVertexNormals();
+    }
+
+    return {
+      petalAdjustments,
+      petalMaxPush,
+      sepalAdjustments,
+      sepalMaxPush,
+      stamenClamped,
+    };
+  }
+
+  return {
+    flowerHead,
+    flowerCollisionMeshes,
+    updateHead,
+    dispose: () => {
+      geometries.forEach((g) => g.dispose());
+    },
+  };
+}
+
+export function createEnchantedPeacePottedKit(maxAnisotropy = 8): CultivarPottedKit {
+  const mats = createPeaceMaterials(maxAnisotropy);
+  return {
+    leafMaterial: mats.leafMaterial,
+    stemMaterial: mats.stemMaterial,
+    thornMaterial: mats.thornMaterial,
+    createStage: (initialBloom: number): FlowerHeadStage => {
+      const built = buildPeaceFlowerHead(mats, {
+        segsU: 16,
+        segsV: 14,
+        sepalSegsU: 5,
+        sepalSegsV: 10,
+        stamenCount: 36,
+        pistilCount: 10,
+        shellCols: 100,
+        shellRows: 80,
+        lowPolyStamen: true,
+      });
+      built.updateHead(initialBloom);
+      return compileFlowerHeadStage(
+        built.flowerHead,
+        (b) => {
+          built.updateHead(b);
+        },
+        built.dispose,
+        -0.72
+      );
+    },
+    dispose: mats.dispose,
+  };
+}
+
+export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAssembly {
+  const group = new THREE.Group();
+  group.name = 'EnchantedPeaceRoseRoot';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+
+  const mats = createPeaceMaterials(maxAnisotropy);
+  const { leafMaterial, stemMaterial, thornMaterial } = mats;
+
+  const head = buildPeaceFlowerHead(mats, {
+    segsU: 26,
+    segsV: 26,
+    sepalSegsU: 8,
+    sepalSegsV: 16,
+    stamenCount: 74,
+    pistilCount: 20,
+    shellCols: 160,
+    shellRows: 128,
+    lowPolyStamen: false,
+  });
+  const { flowerHead, flowerCollisionMeshes } = head;
+  flowerHead.position.set(0, 0.42, 0);
+  group.add(flowerHead);
 
   // Proud upright hybrid-tea poise (slight graceful tilt)
   flowerHead.rotation.x = 0.07;
@@ -1202,21 +1507,6 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
     });
   });
 
-  const shellBuffer = new SphericalShellBuffer(-0.18, 160, 128, -0.45, 1.55);
-  const flowerCollisionMeshes: THREE.Mesh[] = [
-    receptacleMesh,
-    ...petals.map((p) => p.mesh),
-    ...sepals.map((s) => s.mesh),
-  ];
-
-  const dummyPos = new THREE.Vector3();
-  const dummyDir = new THREE.Vector3();
-  const dummyTip = new THREE.Vector3();
-  const dummyQuat = new THREE.Quaternion();
-  const dummyScale = new THREE.Vector3();
-  const dummyMat = new THREE.Matrix4();
-  const yUp = new THREE.Vector3(0, 1, 0);
-
   let lastStats: CollisionStats = {
     petalAdjustments: 0,
     petalMaxPush: 0,
@@ -1226,176 +1516,11 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
     leafAdjustments: 0,
   };
 
-  function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
-    const stamenSpread = smoothstep(0.56, 1.0, bloom);
-    const heightScale = lerp(0.62, 1.05, smoothstep(0.42, 0.95, bloom));
-    let clampedCount = 0;
-
-    stamenGroup.visible = bloom > 0.35;
-
-    for (let i = 0; i < STAMEN_COUNT; i++) {
-      const sp = stamenSpecs[i];
-      const baseR = lerp(0.026, lerp(0.058, 0.132, sp.ringFrac), stamenSpread);
-      const bx = Math.sin(sp.angle) * baseR;
-      const bz = Math.cos(sp.angle) * baseR;
-      const by = 0.055;
-
-      const lean =
-        lerp(0.05, lerp(0.16, 0.48, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
-      const dirAngle = sp.angle + sp.swayJitter;
-      dummyDir
-        .set(
-          Math.sin(lean) * Math.sin(dirAngle),
-          Math.cos(lean),
-          Math.sin(lean) * Math.cos(dirAngle)
-        )
-        .normalize();
-
-      let len = sp.height * heightScale;
-      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-
-      const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
-      if (innerBound < 1e5) {
-        const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
-        const maxAllowed = Math.max(0.03, innerBound - 0.032);
-        if (tipRad > maxAllowed) {
-          const shrink = Math.max(0.22, maxAllowed / tipRad);
-          len *= shrink;
-          dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-          clampedCount++;
-        }
-      }
-
-      dummyPos.set(bx, by, bz);
-      dummyQuat.setFromUnitVectors(yUp, dummyDir);
-      dummyScale.set(1, len, 1);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      filamentInst.setMatrixAt(i, dummyMat);
-
-      dummyScale.setScalar(sp.antherScale * lerp(0.5, 1.05, smoothstep(0.5, 0.92, bloom)));
-      dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.35));
-      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
-      antherInst.setMatrixAt(i, dummyMat);
-    }
-
-    filamentInst.instanceMatrix.needsUpdate = true;
-    antherInst.instanceMatrix.needsUpdate = true;
-
-    const pistilScale = lerp(0.58, 0.98, smoothstep(0.45, 0.95, bloom));
-    for (let i = 0; i < PISTIL_COUNT; i++) {
-      const ps = pistilSpecs[i];
-      const bx = Math.sin(ps.angle) * ps.radius * lerp(0.55, 1.0, stamenSpread);
-      const bz = Math.cos(ps.angle) * ps.radius * lerp(0.55, 1.0, stamenSpread);
-      const by = 0.055;
-      const lean = ps.lean * lerp(0.32, 1.0, stamenSpread);
-
-      dummyDir
-        .set(
-          Math.sin(lean) * Math.sin(ps.angle),
-          Math.cos(lean),
-          Math.sin(lean) * Math.cos(ps.angle)
-        )
-        .normalize();
-
-      const len = ps.height * pistilScale;
-      dummyPos.set(bx, by, bz);
-      dummyQuat.setFromUnitVectors(yUp, dummyDir);
-      dummyScale.set(1, len, 1);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      styleInst.setMatrixAt(i, dummyMat);
-
-      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-      dummyScale.setScalar(lerp(0.55, 1.0, stamenSpread));
-      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
-      stigmaInst.setMatrixAt(i, dummyMat);
-    }
-
-    styleInst.instanceMatrix.needsUpdate = true;
-    stigmaInst.instanceMatrix.needsUpdate = true;
-
-    return clampedCount;
-  }
-
   let currentBloom = clamp01(initialBloom);
 
   function setBloom(bloom: number): void {
     currentBloom = clamp01(bloom);
-
-    shellBuffer.setMode('cylindrical');
-    shellBuffer.clear();
-    shellBuffer.addLatheReceptacle(receptacleProfile, 0.008);
-
-    let petalAdjustments = 0;
-    let petalMaxPush = 0;
-
-    for (let i = 0; i < petals.length; i++) {
-      const p = petals[i];
-      updatePeacePetalGeometry(p, currentBloom);
-
-      const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const cols = p.segsU + 1;
-      const rows = p.segsV + 1;
-
-      if (i > 0) {
-        const res = shellBuffer.enforceOuterClearance(
-          arr,
-          cols,
-          rows,
-          p.angle,
-          0.0095, // substantial waxy hybrid-tea petal clearance
-          currentBloom < 0.75 ? 0.28 : 0.18,
-          1,
-          1
-        );
-        petalAdjustments += res.adjusted;
-        if (res.maxPush > petalMaxPush) petalMaxPush = res.maxPush;
-        if (res.adjusted > 0) posAttr.needsUpdate = true;
-      }
-
-      p.mesh.geometry.computeVertexNormals();
-
-      const idxAttr = p.mesh.geometry.getIndex();
-      if (idxAttr) {
-        shellBuffer.addPetalMeshTriangles(
-          arr,
-          idxAttr.array as Uint16Array | Uint32Array,
-          p.angle,
-          true,
-          i < 12,
-          0.0
-        );
-      }
-    }
-
-    const stamenClamped = updateStamensAndPistils(currentBloom, shellBuffer);
-
-    let sepalAdjustments = 0;
-    let sepalMaxPush = 0;
-    for (let i = 0; i < sepals.length; i++) {
-      const s = sepals[i];
-      updateSepalGeometry(s, currentBloom);
-
-      const posAttr = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const cols = s.segsU + 1;
-      const rows = s.segsV + 1;
-
-      const res = shellBuffer.enforceOuterClearance(
-        arr,
-        cols,
-        rows,
-        s.angle,
-        0.02,
-        0.48,
-        1,
-        1
-      );
-      sepalAdjustments += res.adjusted;
-      if (res.maxPush > sepalMaxPush) sepalMaxPush = res.maxPush;
-      if (res.adjusted > 0) posAttr.needsUpdate = true;
-      s.mesh.geometry.computeVertexNormals();
-    }
+    const headStats = head.updateHead(currentBloom);
 
     group.updateMatrixWorld(true);
     const leafAdjustments = resolveLeafCollisions(
@@ -1407,11 +1532,7 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
     );
 
     lastStats = {
-      petalAdjustments,
-      petalMaxPush,
-      sepalAdjustments,
-      sepalMaxPush,
-      stamenClamped,
+      ...headStats,
       leafAdjustments,
     };
   }
@@ -1424,9 +1545,10 @@ export function buildEnchantedPeaceRose(maxAnisotropy = 8, initialBloom = 0.56):
     getBloom: () => currentBloom,
     getCollisionStats: () => ({ ...lastStats }),
     dispose: () => {
+      head.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
-      textureSets.forEach((t) => t.dispose());
+      mats.dispose();
     },
   };
 }

@@ -7,18 +7,22 @@ import { buildCrimsonRose, RoseAssembly } from './roseBuilder';
 import { buildChristianaRose } from './christianaBuilder';
 import { buildEnchantedPeaceRose } from './enchantedPeaceBuilder';
 import { buildApricotChiffonRose } from './apricotChiffonBuilder';
+import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import { kelvinToColor } from './colorTemp';
 
 type BackgroundKey = 'darkroom' | 'warmStudio' | 'gray';
 type CultivarKey = 'apricotChiffon' | 'enchantedPeace' | 'christiana' | 'krabat';
+type DisplayMode = 'cut' | 'potted';
+type CameraPresetKey = 'front' | 'threeQuarter' | 'top' | 'closeup' | 'reset';
 
 interface CultivarMeta {
   key: CultivarKey;
   titleEn: string;
   titleJp: string;
+  pottedTitleJp: string;
   docTitle: string;
   defaultBloom: number;
-  build: (maxAnisotropy: number, initialBloom: number) => RoseAssembly;
+  buildCut: (maxAnisotropy: number, initialBloom: number) => RoseAssembly;
 }
 
 const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
@@ -26,33 +30,37 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     key: 'apricotChiffon',
     titleEn: 'Apricot Chiffon',
     titleJp: 'コルデス — アプリコット〜桃の波状弁カップ咲き',
+    pottedTitleJp: 'コルデス — FL（フロリバンダ）· 半横張り木立 · 房咲き · 10号角深鉢',
     docTitle: 'Apricot Chiffon — コルデス アプリコットシフォン 3D',
     defaultBloom: 0.62,
-    build: buildApricotChiffonRose,
+    buildCut: buildApricotChiffonRose,
   },
   enchantedPeace: {
     key: 'enchantedPeace',
     titleEn: 'Enchanted Peace',
     titleJp: 'メイアン — 黄から桃覆輪の半剣弁高芯咲き',
+    pottedTitleJp: 'メイアン — HT（ハイブリッドティー）· 直立木立 · 一輪咲き · 10号角深鉢',
     docTitle: 'Enchanted Peace — メイアン エンチャンテッド ピース 3D',
     defaultBloom: 0.56,
-    build: buildEnchantedPeaceRose,
+    buildCut: buildEnchantedPeaceRose,
   },
   christiana: {
     key: 'christiana',
     titleEn: 'Herzogin Christiana',
     titleJp: 'コルデス — 白から淡桃のディープカップ咲き',
+    pottedTitleJp: 'コルデス — S（つる性シュラブ）· オベリスク仕立て · 房咲き · 10号角深鉢',
     docTitle: 'Herzogin Christiana — コルデス クリスティアーナ 3D',
     defaultBloom: 0.56,
-    build: buildChristianaRose,
+    buildCut: buildChristianaRose,
   },
   krabat: {
     key: 'krabat',
     titleEn: 'Krabat',
     titleJp: 'ロサオリエンティス — 黒赤ビロードの剣弁咲き',
+    pottedTitleJp: 'ロサオリエンティス — FL（フロリバンダ）· 直立木立 · 房咲き · 10号角深鉢',
     docTitle: 'Krabat — ロサオリエンティス クラバート 3D',
     defaultBloom: 0.56,
-    build: buildCrimsonRose,
+    buildCut: buildCrimsonRose,
   },
 };
 
@@ -61,7 +69,7 @@ interface CameraPreset {
   target: THREE.Vector3;
 }
 
-const CAMERA_PRESETS: Record<string, CameraPreset> = {
+const CUT_CAMERA_PRESETS: Record<CameraPresetKey, CameraPreset> = {
   // 正面：シルエットと茎・葉のバランスを美しく収める
   front: {
     position: new THREE.Vector3(0.45, 0.55, 7.6),
@@ -89,12 +97,40 @@ const CAMERA_PRESETS: Record<string, CameraPreset> = {
   },
 };
 
+// Consistent scale-comparison framing for 10号角深鉢 so switching cultivars
+// directly shows the real tree height & growth-habit differences (FL vs HT vs Shrub Obelisk)!
+const POTTED_CAMERA_PRESETS: Record<CameraPresetKey, CameraPreset> = {
+  front: {
+    position: new THREE.Vector3(0.0, 9.5, 32.5),
+    target: new THREE.Vector3(0.0, 8.8, 0.0),
+  },
+  threeQuarter: {
+    position: new THREE.Vector3(16.2, 16.0, 23.0),
+    target: new THREE.Vector3(0.0, 8.4, 0.0),
+  },
+  top: {
+    position: new THREE.Vector3(0.1, 29.0, 2.5),
+    target: new THREE.Vector3(0.0, 8.5, 0.0),
+  },
+  closeup: {
+    // Dynamically overridden to focus the active cultivar's hero bloom/cluster
+    position: new THREE.Vector3(3.8, 11.2, 5.2),
+    target: new THREE.Vector3(0.0, 9.6, 0.0),
+  },
+  reset: {
+    position: new THREE.Vector3(14.6, 13.8, 29.8),
+    target: new THREE.Vector3(0.0, 8.8, 0.0),
+  },
+};
+
 interface BackgroundTheme {
   label: string;
   color: string;
   fogColor: string;
   fogNear: number;
   fogFar: number;
+  pottedFogNear: number;
+  pottedFogFar: number;
   isLight: boolean;
   envIntensity: number;
   backdropGradient: [string, string];
@@ -107,6 +143,8 @@ const BACKGROUNDS: Record<BackgroundKey, BackgroundTheme> = {
     fogColor: '#0e0b0d',
     fogNear: 12,
     fogFar: 28,
+    pottedFogNear: 46,
+    pottedFogFar: 115,
     isLight: false,
     envIntensity: 0.44,
     backdropGradient: ['#28191d', '#0b0809'],
@@ -117,6 +155,8 @@ const BACKGROUNDS: Record<BackgroundKey, BackgroundTheme> = {
     fogColor: '#e8ddd0',
     fogNear: 14,
     fogFar: 32,
+    pottedFogNear: 50,
+    pottedFogFar: 125,
     isLight: true,
     envIntensity: 0.56,
     backdropGradient: ['#f4ece2', '#cdbca8'],
@@ -127,6 +167,8 @@ const BACKGROUNDS: Record<BackgroundKey, BackgroundTheme> = {
     fogColor: '#46494e',
     fogNear: 13,
     fogFar: 30,
+    pottedFogNear: 48,
+    pottedFogFar: 120,
     isLight: false,
     envIntensity: 0.44,
     backdropGradient: ['#656a71', '#2d3034'],
@@ -165,13 +207,18 @@ function init(): void {
   const titleOverlay = document.querySelector('.title-overlay');
   const titleEnEl = document.getElementById('title-en');
   const titleJpEl = document.getElementById('title-jp');
+  const modeSwitcherEl = document.querySelector('.mode-switcher');
   const cultivarSwitcherEl = document.querySelector('.cultivar-switcher');
+  const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-btn'));
   const cultivarButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>('.cultivar-btn')
   );
 
   // Optional URL parameters for deep-linking or previewing specific states
   const params = new URLSearchParams(window.location.search);
+  const paramMode = params.get('mode');
+  const initialMode: DisplayMode =
+    paramMode === 'cut' || paramMode === 'potted' ? paramMode : 'potted';
   const paramRose = params.get('rose');
   const initialCultivar: CultivarKey =
     paramRose === 'krabat' ||
@@ -190,9 +237,7 @@ function init(): void {
   const initialBloom = Number.isFinite(parsedBloom)
     ? Math.max(0, Math.min(1, parsedBloom))
     : CULTIVARS[initialCultivar].defaultBloom;
-  const paramView = params.get('view');
-  const initialPreset =
-    paramView && paramView in CAMERA_PRESETS ? CAMERA_PRESETS[paramView] : CAMERA_PRESETS.reset;
+  const paramView = params.get('view') as CameraPresetKey | null;
 
   // === Renderer ===
   const renderer = new THREE.WebGLRenderer({
@@ -218,33 +263,20 @@ function init(): void {
   let currentBgTexture: THREE.CanvasTexture | null = null;
 
   // === Camera & OrbitControls ===
-  const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.08, 60);
-  camera.position.copy(initialPreset.position);
+  const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 160);
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.copy(initialPreset.target);
   controls.enableDamping = true;
   controls.dampingFactor = 0.065;
   controls.enablePan = true;
   controls.panSpeed = 0.7;
   controls.rotateSpeed = 0.65;
   controls.zoomSpeed = 0.85;
-  controls.minDistance = 1.15;
-  controls.maxDistance = 14.0;
   controls.autoRotate = false;
   controls.autoRotateSpeed = 0.9;
-  controls.update();
 
   // === Smooth Camera Transition State ===
-  let camTransition: {
-    active: boolean;
-    startPos: THREE.Vector3;
-    endPos: THREE.Vector3;
-    startTarget: THREE.Vector3;
-    endTarget: THREE.Vector3;
-    elapsed: number;
-    duration: number;
-  } = {
+  let camTransition = {
     active: false,
     startPos: new THREE.Vector3(),
     endPos: new THREE.Vector3(),
@@ -254,26 +286,13 @@ function init(): void {
     duration: 0.9,
   };
 
-  function goToPreset(presetKey: keyof typeof CAMERA_PRESETS): void {
-    const preset = CAMERA_PRESETS[presetKey];
-    if (!preset) return;
-    camTransition = {
-      active: true,
-      startPos: camera.position.clone(),
-      endPos: preset.position.clone(),
-      startTarget: controls.target.clone(),
-      endTarget: preset.target.clone(),
-      elapsed: 0,
-      duration: 0.85,
-    };
-  }
-
   controls.addEventListener('start', () => {
     camTransition.active = false;
   });
 
-  // === Lights ===
+  // === State ===
   const state = {
+    mode: initialMode as DisplayMode,
     cultivar: initialCultivar as CultivarKey,
     bloom: initialBloom,
     autoRotate: false,
@@ -281,24 +300,19 @@ function init(): void {
     keyIntensity: 3.35,
     keyAzimuth: 38, // degrees
     keyElevation: 50, // degrees
-    ambientIntensity: 0.4,
+    ambientIntensity: 0.44,
     rimIntensity: 2.65,
     background: initialBg as BackgroundKey,
   };
 
+  // === Lights ===
   const keyLight = new THREE.DirectionalLight('#fff4e8', state.keyIntensity);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048);
-  keyLight.shadow.camera.near = 1.0;
-  keyLight.shadow.camera.far = 20.0;
-  const shadowSize = 4.2;
-  keyLight.shadow.camera.left = -shadowSize;
-  keyLight.shadow.camera.right = shadowSize;
-  keyLight.shadow.camera.top = shadowSize;
-  keyLight.shadow.camera.bottom = -shadowSize;
   keyLight.shadow.bias = -0.0005;
   keyLight.shadow.normalBias = 0.025;
   scene.add(keyLight);
+  scene.add(keyLight.target);
 
   const ambientLight = new THREE.AmbientLight('#f7eef0', state.ambientIntensity * 0.55);
   scene.add(ambientLight);
@@ -307,24 +321,51 @@ function init(): void {
   scene.add(hemiLight);
 
   const rimLight = new THREE.DirectionalLight('#ffe4e8', state.rimIntensity);
-  rimLight.position.set(-4.2, 3.6, -4.6);
   scene.add(rimLight);
+  scene.add(rimLight.target);
 
   const fillLight = new THREE.DirectionalLight('#eedce2', 0.56);
-  fillLight.position.set(-3.2, -0.6, 3.8);
   scene.add(fillLight);
 
   function updateKeyLight(): void {
     const azRad = THREE.MathUtils.degToRad(state.keyAzimuth);
     const elRad = THREE.MathUtils.degToRad(state.keyElevation);
-    const dist = 7.5;
+    const isPotted = state.mode === 'potted';
+    const dist = isPotted ? 26.0 : 7.5;
+    const centerY = isPotted ? 7.8 : 0.0;
+
+    keyLight.target.position.set(0, centerY, 0);
+    keyLight.target.updateMatrixWorld();
+
     keyLight.position.set(
       Math.cos(elRad) * Math.sin(azRad) * dist,
-      Math.sin(elRad) * dist,
+      centerY + Math.sin(elRad) * dist,
       Math.cos(elRad) * Math.cos(azRad) * dist
     );
     kelvinToColor(state.kelvin, keyLight.color);
     keyLight.intensity = state.keyIntensity;
+
+    const shadowSize = isPotted ? 13.5 : 4.2;
+    keyLight.shadow.camera.near = isPotted ? 4.0 : 1.0;
+    keyLight.shadow.camera.far = isPotted ? 62.0 : 20.0;
+    keyLight.shadow.camera.left = -shadowSize;
+    keyLight.shadow.camera.right = shadowSize;
+    keyLight.shadow.camera.top = shadowSize;
+    keyLight.shadow.camera.bottom = -shadowSize;
+    keyLight.shadow.normalBias = isPotted ? 0.045 : 0.025;
+    keyLight.shadow.camera.updateProjectionMatrix();
+
+    if (isPotted) {
+      rimLight.target.position.set(0, 8.0, 0);
+      rimLight.target.updateMatrixWorld();
+      rimLight.position.set(-14.0, 18.0, -16.0);
+      fillLight.position.set(-11.0, 6.0, 14.0);
+    } else {
+      rimLight.target.position.set(0, 0, 0);
+      rimLight.target.updateMatrixWorld();
+      rimLight.position.set(-4.2, 3.6, -4.6);
+      fillLight.position.set(-3.2, -0.6, 3.8);
+    }
   }
 
   function updateAmbientAndRim(): void {
@@ -336,7 +377,6 @@ function init(): void {
   function updateExposure(): void {
     const theme = BACKGROUNDS[state.background];
     if (!theme) return;
-    // Preserve highlight headroom on bright petals (white Christiana, yellow-coral Enchanted Peace & Apricot Chiffon)
     const baseExp = theme.isLight ? 0.98 : 1.08;
     const cultivarFactor =
       state.cultivar === 'christiana'
@@ -357,7 +397,9 @@ function init(): void {
     }
     currentBgTexture = createBackdropTexture(theme.backdropGradient[0], theme.backdropGradient[1]);
     scene.background = currentBgTexture;
-    scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
+    const fogNear = state.mode === 'potted' ? theme.pottedFogNear : theme.fogNear;
+    const fogFar = state.mode === 'potted' ? theme.pottedFogFar : theme.fogFar;
+    scene.fog = new THREE.Fog(theme.fogColor, fogNear, fogFar);
     scene.environmentIntensity = theme.envIntensity;
 
     hemiLight.groundColor.set(theme.isLight ? '#8a7262' : '#2a181b');
@@ -366,60 +408,180 @@ function init(): void {
     if (titleOverlay) {
       titleOverlay.classList.toggle('light-bg', theme.isLight);
     }
+    if (modeSwitcherEl) {
+      modeSwitcherEl.classList.toggle('light-bg', theme.isLight);
+    }
     if (cultivarSwitcherEl) {
       cultivarSwitcherEl.classList.toggle('light-bg', theme.isLight);
     }
   }
 
-  // === Cultivar Rose Registry & Switching (Krabat + Christiana both preserved) ===
+  // === Rose Registries & Caches (Cut-Flower + Potted Mode) ===
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const roseCache = new Map<CultivarKey, RoseAssembly>();
+  const cutRoseCache = new Map<CultivarKey, RoseAssembly>();
+  const pottedRoseCache = new Map<CultivarKey, PottedRoseAssembly>();
   let activeRose: RoseAssembly | null = null;
+  let activePottedRose: PottedRoseAssembly | null = null;
 
-  function getOrBuildRose(key: CultivarKey): RoseAssembly {
-    let cached = roseCache.get(key);
+  function getOrBuildCutRose(key: CultivarKey): RoseAssembly {
+    let cached = cutRoseCache.get(key);
     if (!cached) {
-      cached = CULTIVARS[key].build(maxAniso, state.bloom);
-      roseCache.set(key, cached);
+      cached = CULTIVARS[key].buildCut(maxAniso, state.bloom);
+      cutRoseCache.set(key, cached);
     }
     return cached;
   }
 
+  function getOrBuildPottedRose(key: CultivarKey): PottedRoseAssembly {
+    let cached = pottedRoseCache.get(key);
+    if (!cached) {
+      cached = buildPottedRose(key, maxAniso, state.bloom);
+      pottedRoseCache.set(key, cached);
+    }
+    return cached;
+  }
+
+  function resolveCameraPreset(presetKey: CameraPresetKey): CameraPreset {
+    if (state.mode === 'cut') {
+      return CUT_CAMERA_PRESETS[presetKey];
+    }
+    if (presetKey === 'closeup' && activePottedRose) {
+      const focus = activePottedRose.getHeroBloomFocus();
+      // Place closeup camera radially outward & slightly above the hero bloom/cluster
+      const rad = new THREE.Vector3(focus.x, 0, focus.z);
+      if (rad.lengthSq() < 0.05) rad.set(0.45, 0, 1.0);
+      rad.normalize();
+      const pos = focus
+        .clone()
+        .addScaledVector(rad, 3.85)
+        .add(new THREE.Vector3(0.65, 1.45, 0.95));
+      return { position: pos, target: focus };
+    }
+    return POTTED_CAMERA_PRESETS[presetKey];
+  }
+
+  function snapToPreset(presetKey: CameraPresetKey): void {
+    const preset = resolveCameraPreset(presetKey);
+    camTransition.active = false;
+    camera.position.copy(preset.position);
+    controls.target.copy(preset.target);
+    controls.update();
+  }
+
+  function goToPreset(presetKey: CameraPresetKey): void {
+    const preset = resolveCameraPreset(presetKey);
+    camTransition = {
+      active: true,
+      startPos: camera.position.clone(),
+      endPos: preset.position.clone(),
+      startTarget: controls.target.clone(),
+      endTarget: preset.target.clone(),
+      elapsed: 0,
+      duration: 0.85,
+    };
+  }
+
+  function applyControlsForMode(): void {
+    if (state.mode === 'potted') {
+      controls.minDistance = 2.1;
+      controls.maxDistance = 56.0;
+    } else {
+      controls.minDistance = 1.15;
+      controls.maxDistance = 14.0;
+    }
+  }
+
+  let modeController: ReturnType<GUI['add']> | null = null;
   let cultivarController: ReturnType<GUI['add']> | null = null;
 
-  function selectCultivar(key: CultivarKey, syncGui = true): void {
-    const meta = CULTIVARS[key];
+  function syncActiveAssembly(): void {
+    const meta = CULTIVARS[state.cultivar];
     if (!meta) return;
-
-    state.cultivar = key;
 
     if (activeRose) {
       scene.remove(activeRose.group);
     }
 
-    const nextRose = getOrBuildRose(key);
-    if (Math.abs(nextRose.getBloom() - state.bloom) > 1e-4) {
-      nextRose.setBloom(state.bloom);
+    if (state.mode === 'potted') {
+      const potted = getOrBuildPottedRose(state.cultivar);
+      if (Math.abs(potted.getBloom() - state.bloom) > 1e-4) {
+        potted.setBloom(state.bloom);
+      }
+      scene.add(potted.group);
+      activeRose = potted;
+      activePottedRose = potted;
+    } else {
+      const cut = getOrBuildCutRose(state.cultivar);
+      if (Math.abs(cut.getBloom() - state.bloom) > 1e-4) {
+        cut.setBloom(state.bloom);
+      }
+      scene.add(cut.group);
+      activeRose = cut;
+      activePottedRose = null;
     }
-    scene.add(nextRose.group);
-    activeRose = nextRose;
 
     if (titleEnEl) titleEnEl.textContent = meta.titleEn;
-    if (titleJpEl) titleJpEl.textContent = meta.titleJp;
-    document.title = meta.docTitle;
+    if (titleJpEl) {
+      titleJpEl.textContent = state.mode === 'potted' ? meta.pottedTitleJp : meta.titleJp;
+    }
+    document.title =
+      state.mode === 'potted' ? `${meta.docTitle}（鉢植えモード）` : meta.docTitle;
+
+    modeButtons.forEach((btn) => {
+      const isMatch = btn.dataset.mode === state.mode;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+    });
 
     cultivarButtons.forEach((btn) => {
-      const isMatch = btn.dataset.cultivar === key;
+      const isMatch = btn.dataset.cultivar === state.cultivar;
       btn.classList.toggle('active', isMatch);
       btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
     });
 
     updateExposure();
+  }
 
+  function selectCultivar(key: CultivarKey, syncGui = true): void {
+    if (!(key in CULTIVARS)) return;
+    state.cultivar = key;
+    syncActiveAssembly();
     if (syncGui && cultivarController) {
       cultivarController.updateDisplay();
     }
   }
+
+  function selectMode(mode: DisplayMode, syncGui = true, animateCamera = true): void {
+    if (mode !== 'cut' && mode !== 'potted') return;
+    const changed = state.mode !== mode;
+    state.mode = mode;
+
+    applyControlsForMode();
+    updateKeyLight();
+    applyBackground(state.background);
+    syncActiveAssembly();
+
+    if (changed) {
+      if (animateCamera) {
+        goToPreset('reset');
+      } else {
+        snapToPreset('reset');
+      }
+    }
+
+    if (syncGui && modeController) {
+      modeController.updateDisplay();
+    }
+  }
+
+  modeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.mode as DisplayMode | undefined;
+      if (m === 'cut' || m === 'potted') {
+        selectMode(m, true, true);
+      }
+    });
+  });
 
   cultivarButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -430,15 +592,29 @@ function init(): void {
     });
   });
 
+  // Initial setup
+  applyControlsForMode();
   updateKeyLight();
   updateAmbientAndRim();
   applyBackground(state.background);
-  selectCultivar(state.cultivar, false);
+  syncActiveAssembly();
+  snapToPreset(
+    paramView && paramView in CUT_CAMERA_PRESETS ? paramView : 'reset'
+  );
 
   // === lil-gui Control Panel (top-right, collapsible) ===
   const gui = new GUI({ title: '鑑賞コントロール' });
 
-  // Cultivar selector right at the top of the panel
+  modeController = gui
+    .add(state, 'mode', {
+      '鉢植え (10号角深鉢)': 'potted',
+      切り花: 'cut',
+    })
+    .name('表示モード')
+    .onChange((val: DisplayMode) => {
+      selectMode(val, false, true);
+    });
+
   cultivarController = gui
     .add(state, 'cultivar', {
       アプリコットシフォン: 'apricotChiffon',
@@ -451,7 +627,6 @@ function init(): void {
       selectCultivar(val, false);
     });
 
-  // Bloom slider placed prominently near top
   const bloomController = gui
     .add(state, 'bloom', 0, 1, 0.01)
     .name('開き具合 (つぼみ〜満開)')
@@ -459,7 +634,6 @@ function init(): void {
       activeRose?.setBloom(val);
     });
 
-  // Camera presets & auto-rotate
   const camFolder = gui.addFolder('カメラ');
   const camActions = {
     front: () => goToPreset('front'),
@@ -480,7 +654,6 @@ function init(): void {
       controls.autoRotate = v;
     });
 
-  // Main light controls
   const lightFolder = gui.addFolder('メインライト');
   lightFolder
     .add(state, 'kelvin', 2200, 8000, 50)
@@ -499,7 +672,6 @@ function init(): void {
     .name('仰角 (°)')
     .onChange(updateKeyLight);
 
-  // Ambient & rim light
   const fillFolder = gui.addFolder('環境光・リムライト');
   fillFolder
     .add(state, 'ambientIntensity', 0, 2.0, 0.02)
@@ -510,7 +682,6 @@ function init(): void {
     .name('リムライト 強度')
     .onChange(updateAmbientAndRim);
 
-  // Background switcher
   const bgFolder = gui.addFolder('背景');
   const bgController = bgFolder
     .add(state, 'background', {
@@ -526,15 +697,19 @@ function init(): void {
   // Expose lightweight viewer controls for interactive verification
   (window as unknown as Record<string, unknown>).__roseViewer = {
     setState: (opts: {
+      mode?: DisplayMode;
       cultivar?: CultivarKey;
       bloom?: number;
       background?: BackgroundKey;
-      view?: keyof typeof CAMERA_PRESETS;
+      view?: CameraPresetKey;
     }) => {
       if (opts.background && opts.background in BACKGROUNDS) {
         state.background = opts.background;
         applyBackground(opts.background);
         bgController.updateDisplay();
+      }
+      if (opts.mode && (opts.mode === 'cut' || opts.mode === 'potted')) {
+        selectMode(opts.mode, true, false);
       }
       if (typeof opts.bloom === 'number') {
         state.bloom = Math.max(0, Math.min(1, opts.bloom));
@@ -544,12 +719,8 @@ function init(): void {
       if (opts.cultivar && opts.cultivar in CULTIVARS) {
         selectCultivar(opts.cultivar, true);
       }
-      if (opts.view && opts.view in CAMERA_PRESETS) {
-        const preset = CAMERA_PRESETS[opts.view];
-        camTransition.active = false;
-        camera.position.copy(preset.position);
-        controls.target.copy(preset.target);
-        controls.update();
+      if (opts.view && opts.view in CUT_CAMERA_PRESETS) {
+        snapToPreset(opts.view);
       }
       renderer.render(scene, camera);
     },
@@ -574,7 +745,12 @@ function init(): void {
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
 
-    if (activeRose) {
+    if (state.mode === 'potted' && activePottedRose) {
+      // Pot & obelisk stay 100% grounded; only the plant canopy sways gently in the breeze!
+      const swayAmp = state.cultivar === 'christiana' ? 0.0012 : 0.0042;
+      activePottedRose.canopyGroup.rotation.z = Math.sin(elapsed * 0.48) * swayAmp;
+      activePottedRose.canopyGroup.rotation.x = Math.cos(elapsed * 0.35) * swayAmp * 0.65;
+    } else if (activeRose) {
       activeRose.group.rotation.z = Math.sin(elapsed * 0.42) * 0.008;
       activeRose.group.rotation.x = Math.cos(elapsed * 0.31) * 0.005;
     }
@@ -602,8 +778,10 @@ function init(): void {
     window.removeEventListener('resize', onResize);
     gui.destroy();
     controls.dispose();
-    roseCache.forEach((rose) => rose.dispose());
-    roseCache.clear();
+    cutRoseCache.forEach((rose) => rose.dispose());
+    cutRoseCache.clear();
+    pottedRoseCache.forEach((rose) => rose.dispose());
+    pottedRoseCache.clear();
     if (currentBgTexture) currentBgTexture.dispose();
     envRT.dispose();
     pmrem.dispose();

@@ -14,44 +14,65 @@
   <body>
     <div id="canvas-container"></div>
 
-    <nav class="cultivar-switcher" aria-label="品種選択">
-      <button
-        type="button"
-        class="cultivar-btn active"
-        data-cultivar="apricotChiffon"
-        aria-pressed="true"
-      >
-        <span class="cultivar-dot dot-apricot-chiffon" aria-hidden="true"></span>
-        <span class="cultivar-label">アプリコットシフォン</span>
-      </button>
-      <button
-        type="button"
-        class="cultivar-btn"
-        data-cultivar="enchantedPeace"
-        aria-pressed="false"
-      >
-        <span class="cultivar-dot dot-enchanted-peace" aria-hidden="true"></span>
-        <span class="cultivar-label">エンチャンテッドピース</span>
-      </button>
-      <button
-        type="button"
-        class="cultivar-btn"
-        data-cultivar="christiana"
-        aria-pressed="false"
-      >
-        <span class="cultivar-dot dot-christiana" aria-hidden="true"></span>
-        <span class="cultivar-label">クリスティアーナ</span>
-      </button>
-      <button
-        type="button"
-        class="cultivar-btn"
-        data-cultivar="krabat"
-        aria-pressed="false"
-      >
-        <span class="cultivar-dot dot-krabat" aria-hidden="true"></span>
-        <span class="cultivar-label">クラバート</span>
-      </button>
-    </nav>
+    <div class="top-left-bar">
+      <div class="mode-switcher" role="group" aria-label="表示モード">
+        <button
+          type="button"
+          class="mode-btn"
+          data-mode="cut"
+          aria-pressed="false"
+        >
+          切り花
+        </button>
+        <button
+          type="button"
+          class="mode-btn active"
+          data-mode="potted"
+          aria-pressed="true"
+        >
+          鉢植え (10号鉢)
+        </button>
+      </div>
+
+      <nav class="cultivar-switcher" aria-label="品種選択">
+        <button
+          type="button"
+          class="cultivar-btn active"
+          data-cultivar="apricotChiffon"
+          aria-pressed="true"
+        >
+          <span class="cultivar-dot dot-apricot-chiffon" aria-hidden="true"></span>
+          <span class="cultivar-label">アプリコットシフォン</span>
+        </button>
+        <button
+          type="button"
+          class="cultivar-btn"
+          data-cultivar="enchantedPeace"
+          aria-pressed="false"
+        >
+          <span class="cultivar-dot dot-enchanted-peace" aria-hidden="true"></span>
+          <span class="cultivar-label">エンチャンテッドピース</span>
+        </button>
+        <button
+          type="button"
+          class="cultivar-btn"
+          data-cultivar="christiana"
+          aria-pressed="false"
+        >
+          <span class="cultivar-dot dot-christiana" aria-hidden="true"></span>
+          <span class="cultivar-label">クリスティアーナ</span>
+        </button>
+        <button
+          type="button"
+          class="cultivar-btn"
+          data-cultivar="krabat"
+          aria-pressed="false"
+        >
+          <span class="cultivar-dot dot-krabat" aria-hidden="true"></span>
+          <span class="cultivar-label">クラバート</span>
+        </button>
+      </nav>
+    </div>
 
     <div class="title-overlay" aria-hidden="true">
       <div class="title-en" id="title-en">Apricot Chiffon</div>

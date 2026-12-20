@@ -12,6 +12,11 @@ import {
   resolveLeafCollisions,
   SphericalShellBuffer,
 } from './collision';
+import {
+  compileFlowerHeadStage,
+  CultivarPottedKit,
+  FlowerHeadStage,
+} from './flowerPrototype';
 
 export interface RoseAssembly {
   group: THREE.Group;
@@ -427,8 +432,8 @@ function getReceptacleProfile(): THREE.Vector2[] {
   ];
 }
 
-function createReceptacleGeometry(): THREE.LatheGeometry {
-  const geo = new THREE.LatheGeometry(getReceptacleProfile(), 32);
+function createReceptacleGeometry(segments = 32): THREE.LatheGeometry {
+  const geo = new THREE.LatheGeometry(getReceptacleProfile(), segments);
   geo.computeVertexNormals();
   return geo;
 }
@@ -737,11 +742,21 @@ function createThornGeometry(): THREE.BufferGeometry {
  * - Fresh-green sepals with silvery-white fuzzy margins (毛縁)
  * - Real-time spherical-shell & leaf collision solver preventing inter-organ penetration
  */
-export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAssembly {
-  const group = new THREE.Group();
-  group.name = 'KrabatRoseRoot';
+interface KrabatMaterials {
+  petalMaterialBase: THREE.MeshPhysicalMaterial;
+  leafMaterial: THREE.MeshPhysicalMaterial;
+  stemMaterial: THREE.MeshPhysicalMaterial;
+  sepalMaterial: THREE.MeshPhysicalMaterial;
+  thornMaterial: THREE.MeshPhysicalMaterial;
+  filamentMat: THREE.MeshPhysicalMaterial;
+  antherMat: THREE.MeshPhysicalMaterial;
+  pistilStyleMat: THREE.MeshPhysicalMaterial;
+  pistilStigmaMat: THREE.MeshPhysicalMaterial;
+  discMat: THREE.MeshStandardMaterial;
+  dispose: () => void;
+}
 
-  const geometries: THREE.BufferGeometry[] = [];
+function createKrabatMaterials(maxAnisotropy: number): KrabatMaterials {
   const materials: THREE.Material[] = [];
   const textureSets: ProceduralTextureSet[] = [];
 
@@ -880,17 +895,51 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
   });
   materials.push(pistilStigmaMat);
 
-  // === Flower Head Group ===
+  const discMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#1d0407'),
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  materials.push(discMat);
+
+  return {
+    petalMaterialBase,
+    leafMaterial,
+    stemMaterial,
+    sepalMaterial,
+    thornMaterial,
+    filamentMat,
+    antherMat,
+    pistilStyleMat,
+    pistilStigmaMat,
+    discMat,
+    dispose: () => {
+      materials.forEach((m) => m.dispose());
+      textureSets.forEach((t) => t.dispose());
+    },
+  };
+}
+
+interface KrabatHeadLod {
+  segsU: number;
+  segsV: number;
+  sepalSegsU: number;
+  sepalSegsV: number;
+  stamenCount: number;
+  pistilCount: number;
+  shellCols: number;
+  shellRows: number;
+  lowPolyStamen: boolean;
+}
+
+function buildKrabatFlowerHead(mats: KrabatMaterials, lod: KrabatHeadLod) {
+  const geometries: THREE.BufferGeometry[] = [];
   const flowerHead = new THREE.Group();
   flowerHead.name = 'FlowerHead';
-  flowerHead.position.set(0, 0.42, 0);
-  group.add(flowerHead);
 
-  // Golden-angle spiral petals (34 pointed-star Krabat petals)
   const rng = mulberry32(2016); // Rosa Orientis 'Krabat'
   const petals: PetalData[] = [];
-  const segsU = 22;
-  const segsV = 24;
+  const { segsU, segsV, sepalSegsU, sepalSegsV } = lod;
 
   for (let i = 0; i < PETAL_COUNT; i++) {
     const t = i / (PETAL_COUNT - 1);
@@ -898,7 +947,7 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
     const geo = createPetalGeometry(t, segsU, segsV);
     geometries.push(geo);
 
-    const mesh = new THREE.Mesh(geo, petalMaterialBase);
+    const mesh = new THREE.Mesh(geo, mats.petalMaterialBase);
     mesh.name = `Petal_${i}`;
     mesh.rotation.y = angle;
     mesh.castShadow = true;
@@ -924,40 +973,30 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
     });
   }
 
-  // Receptacle / hip
   const receptacleProfile = getReceptacleProfile();
-  const receptacleGeo = createReceptacleGeometry();
+  const receptacleGeo = createReceptacleGeometry(lod.lowPolyStamen ? 18 : 32);
   geometries.push(receptacleGeo);
-  const receptacleMesh = new THREE.Mesh(receptacleGeo, stemMaterial);
+  const receptacleMesh = new THREE.Mesh(receptacleGeo, mats.stemMaterial);
   receptacleMesh.name = 'Receptacle';
   receptacleMesh.castShadow = true;
   receptacleMesh.receiveShadow = true;
   flowerHead.add(receptacleMesh);
 
-  // Dark velvety hypanthium cushion / nectar disc covering the entire receptacle floor
-  // so no green receptacle peeks between petals at any angle or bloom level
-  const discGeo = new THREE.CylinderGeometry(0.255, 0.19, 0.09, 28);
+  const discGeo = new THREE.CylinderGeometry(0.255, 0.19, 0.09, lod.lowPolyStamen ? 16 : 28);
   geometries.push(discGeo);
-  const discMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#1d0407'),
-    roughness: 0.96,
-    metalness: 0.0,
-  });
-  materials.push(discMat);
-  const discMesh = new THREE.Mesh(discGeo, discMat);
+  const discMesh = new THREE.Mesh(discGeo, mats.discMat);
   discMesh.name = 'NectarDisc';
   discMesh.position.set(0, 0.012, 0);
   flowerHead.add(discMesh);
 
-  // === Golden Stamens (雄しべ) & Central Pistils (雌しべ) ===
   const stamenGroup = new THREE.Group();
   stamenGroup.name = 'StamenAndPistilCluster';
   flowerHead.add(stamenGroup);
 
-  const STAMEN_COUNT = 84;
+  const STAMEN_COUNT = lod.stamenCount;
   const stamenSpecs: StamenSpec[] = [];
   for (let i = 0; i < STAMEN_COUNT; i++) {
-    const frac = i / (STAMEN_COUNT - 1);
+    const frac = i / Math.max(1, STAMEN_COUNT - 1);
     stamenSpecs.push({
       angle: i * GOLDEN_ANGLE + (rng() - 0.5) * 0.12,
       ringFrac: frac,
@@ -969,28 +1008,32 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
     });
   }
 
-  // Tapered filament cylinder (base at y=0, tip at y=1)
-  const filamentGeo = new THREE.CylinderGeometry(0.0042, 0.0072, 1.0, 6);
+  const filamentGeo = new THREE.CylinderGeometry(
+    0.0042,
+    0.0072,
+    1.0,
+    lod.lowPolyStamen ? 4 : 6
+  );
   filamentGeo.translate(0, 0.5, 0);
   geometries.push(filamentGeo);
 
-  // Plump bilobed pollen anther capsule
-  const antherGeo = new THREE.CapsuleGeometry(0.0155, 0.018, 5, 8);
+  const antherGeo = lod.lowPolyStamen
+    ? new THREE.IcosahedronGeometry(0.018, 0)
+    : new THREE.CapsuleGeometry(0.0155, 0.018, 5, 8);
   antherGeo.scale(1.18, 0.82, 0.95);
   geometries.push(antherGeo);
 
-  const filamentInst = new THREE.InstancedMesh(filamentGeo, filamentMat, STAMEN_COUNT);
+  const filamentInst = new THREE.InstancedMesh(filamentGeo, mats.filamentMat, STAMEN_COUNT);
   filamentInst.name = 'StamenFilaments';
   filamentInst.castShadow = false;
   filamentInst.receiveShadow = true;
   stamenGroup.add(filamentInst);
 
-  const antherInst = new THREE.InstancedMesh(antherGeo, antherMat, STAMEN_COUNT);
+  const antherInst = new THREE.InstancedMesh(antherGeo, mats.antherMat, STAMEN_COUNT);
   antherInst.name = 'StamenAnthers';
   antherInst.castShadow = false;
   antherInst.receiveShadow = true;
 
-  // Give anthers natural rich golden-amber -> saffron-gold variation (explicit sRGB conversion)
   const tmpColor = new THREE.Color();
   for (let i = 0; i < STAMEN_COUNT; i++) {
     const s = stamenSpecs[i].colorShade;
@@ -1005,40 +1048,45 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
   if (antherInst.instanceColor) antherInst.instanceColor.needsUpdate = true;
   stamenGroup.add(antherInst);
 
-  // Central Pistils (雌しべ) clustered inside the stamen ring
-  const PISTIL_COUNT = 24;
+  const PISTIL_COUNT = lod.pistilCount;
   const pistilSpecs: PistilSpec[] = [];
   for (let i = 0; i < PISTIL_COUNT; i++) {
-    const f = i / PISTIL_COUNT;
+    const f = i / Math.max(1, PISTIL_COUNT);
     pistilSpecs.push({
       angle: i * GOLDEN_ANGLE * 1.05,
       radius: Math.sqrt(f) * 0.062,
-      height: lerp(0.20, 0.26, rng()),
+      height: lerp(0.2, 0.26, rng()),
       lean: Math.sqrt(f) * 0.18 + (rng() - 0.5) * 0.05,
     });
   }
-  const styleGeo = new THREE.CylinderGeometry(0.0046, 0.0068, 1.0, 6);
+  const styleGeo = new THREE.CylinderGeometry(
+    0.0046,
+    0.0068,
+    1.0,
+    lod.lowPolyStamen ? 4 : 6
+  );
   styleGeo.translate(0, 0.5, 0);
   geometries.push(styleGeo);
-  const stigmaGeo = new THREE.SphereGeometry(0.0115, 8, 6);
+  const stigmaGeo = lod.lowPolyStamen
+    ? new THREE.IcosahedronGeometry(0.0115, 0)
+    : new THREE.SphereGeometry(0.0115, 8, 6);
   stigmaGeo.scale(1.1, 0.72, 1.1);
   geometries.push(stigmaGeo);
 
-  const styleInst = new THREE.InstancedMesh(styleGeo, pistilStyleMat, PISTIL_COUNT);
+  const styleInst = new THREE.InstancedMesh(styleGeo, mats.pistilStyleMat, PISTIL_COUNT);
   styleInst.name = 'PistilStyles';
   stamenGroup.add(styleInst);
 
-  const stigmaInst = new THREE.InstancedMesh(stigmaGeo, pistilStigmaMat, PISTIL_COUNT);
+  const stigmaInst = new THREE.InstancedMesh(stigmaGeo, mats.pistilStigmaMat, PISTIL_COUNT);
   stigmaInst.name = 'PistilStigmas';
   stamenGroup.add(stigmaInst);
 
-  // 5 Sepals evenly spaced (72 deg apart)
   const sepals: SepalData[] = [];
   for (let i = 0; i < 5; i++) {
     const angle = (i / 5) * Math.PI * 2 + 0.32;
-    const sGeo = createSepalGeometry(8, 16);
+    const sGeo = createSepalGeometry(sepalSegsU, sepalSegsV);
     geometries.push(sGeo);
-    const sMesh = new THREE.Mesh(sGeo, sepalMaterial);
+    const sMesh = new THREE.Mesh(sGeo, mats.sepalMaterial);
     sMesh.name = `Sepal_${i}`;
     sMesh.rotation.y = angle;
     sMesh.castShadow = true;
@@ -1050,10 +1098,269 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
       lengthScale: 0.94 + rng() * 0.14,
       widthScale: 0.92 + rng() * 0.18,
       curlJitter: (rng() - 0.5) * 0.2,
-      segsU: 8,
-      segsV: 16,
+      segsU: sepalSegsU,
+      segsV: sepalSegsV,
     });
   }
+
+  const shellBuffer = new SphericalShellBuffer(-0.18, lod.shellCols, lod.shellRows, -0.45, 1.45);
+  const flowerCollisionMeshes: THREE.Mesh[] = [
+    receptacleMesh,
+    ...petals.map((p) => p.mesh),
+    ...sepals.map((s) => s.mesh),
+  ];
+
+  const dummyPos = new THREE.Vector3();
+  const dummyDir = new THREE.Vector3();
+  const dummyTip = new THREE.Vector3();
+  const dummyQuat = new THREE.Quaternion();
+  const dummyScale = new THREE.Vector3();
+  const dummyMat = new THREE.Matrix4();
+  const yUp = new THREE.Vector3(0, 1, 0);
+
+  function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
+    const stamenSpread = smoothstep(0.42, 1.0, bloom);
+    const heightScale = lerp(0.68, 1.08, smoothstep(0.25, 0.92, bloom));
+    let clampedCount = 0;
+
+    stamenGroup.visible = bloom > 0.08;
+
+    for (let i = 0; i < STAMEN_COUNT; i++) {
+      const sp = stamenSpecs[i];
+      const baseR = lerp(0.032, lerp(0.068, 0.148, sp.ringFrac), stamenSpread);
+      const bx = Math.sin(sp.angle) * baseR;
+      const bz = Math.cos(sp.angle) * baseR;
+      const by = 0.055;
+
+      const lean =
+        lerp(0.06, lerp(0.18, 0.56, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
+      const dirAngle = sp.angle + sp.swayJitter;
+      dummyDir
+        .set(
+          Math.sin(lean) * Math.sin(dirAngle),
+          Math.cos(lean),
+          Math.sin(lean) * Math.cos(dirAngle)
+        )
+        .normalize();
+
+      let len = sp.height * heightScale;
+      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+
+      const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
+      if (innerBound < 1e5) {
+        const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
+        const maxAllowed = Math.max(0.035, innerBound - 0.034);
+        if (tipRad > maxAllowed) {
+          const shrink = Math.max(0.22, maxAllowed / tipRad);
+          len *= shrink;
+          dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+          clampedCount++;
+        }
+      }
+
+      dummyPos.set(bx, by, bz);
+      dummyQuat.setFromUnitVectors(yUp, dummyDir);
+      dummyScale.set(1, len, 1);
+      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+      filamentInst.setMatrixAt(i, dummyMat);
+
+      dummyScale.setScalar(sp.antherScale * lerp(0.55, 1.08, smoothstep(0.35, 0.85, bloom)));
+      dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.35));
+      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
+      antherInst.setMatrixAt(i, dummyMat);
+    }
+
+    filamentInst.instanceMatrix.needsUpdate = true;
+    antherInst.instanceMatrix.needsUpdate = true;
+
+    const pistilScale = lerp(0.62, 1.0, smoothstep(0.3, 0.9, bloom));
+    for (let i = 0; i < PISTIL_COUNT; i++) {
+      const ps = pistilSpecs[i];
+      const bx = Math.sin(ps.angle) * ps.radius * lerp(0.6, 1.0, stamenSpread);
+      const bz = Math.cos(ps.angle) * ps.radius * lerp(0.6, 1.0, stamenSpread);
+      const by = 0.055;
+      const lean = ps.lean * lerp(0.35, 1.0, stamenSpread);
+
+      dummyDir
+        .set(
+          Math.sin(lean) * Math.sin(ps.angle),
+          Math.cos(lean),
+          Math.sin(lean) * Math.cos(ps.angle)
+        )
+        .normalize();
+
+      const len = ps.height * pistilScale;
+      dummyPos.set(bx, by, bz);
+      dummyQuat.setFromUnitVectors(yUp, dummyDir);
+      dummyScale.set(1, len, 1);
+      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+      styleInst.setMatrixAt(i, dummyMat);
+
+      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+      dummyScale.setScalar(lerp(0.6, 1.0, stamenSpread));
+      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
+      stigmaInst.setMatrixAt(i, dummyMat);
+    }
+
+    styleInst.instanceMatrix.needsUpdate = true;
+    stigmaInst.instanceMatrix.needsUpdate = true;
+
+    return clampedCount;
+  }
+
+  function updateHead(bloom: number) {
+    const b = clamp01(bloom);
+    shellBuffer.setMode('cylindrical');
+    shellBuffer.clear();
+    shellBuffer.addLatheReceptacle(receptacleProfile, 0.008);
+
+    let petalAdjustments = 0;
+    let petalMaxPush = 0;
+
+    for (let i = 0; i < petals.length; i++) {
+      const p = petals[i];
+      updatePetalGeometry(p, b);
+
+      const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const cols = p.segsU + 1;
+      const rows = p.segsV + 1;
+
+      if (i > 0) {
+        const res = shellBuffer.enforceOuterClearance(
+          arr,
+          cols,
+          rows,
+          p.angle,
+          0.011,
+          b < 0.75 ? 0.32 : 0.18,
+          1,
+          1
+        );
+        petalAdjustments += res.adjusted;
+        if (res.maxPush > petalMaxPush) petalMaxPush = res.maxPush;
+        if (res.adjusted > 0) posAttr.needsUpdate = true;
+      }
+
+      p.mesh.geometry.computeVertexNormals();
+
+      const idxAttr = p.mesh.geometry.getIndex();
+      if (idxAttr) {
+        shellBuffer.addPetalMeshTriangles(
+          arr,
+          idxAttr.array as Uint16Array | Uint32Array,
+          p.angle,
+          true,
+          i < 10,
+          0.0
+        );
+      }
+    }
+
+    const stamenClamped = updateStamensAndPistils(b, shellBuffer);
+
+    let sepalAdjustments = 0;
+    let sepalMaxPush = 0;
+    for (let i = 0; i < sepals.length; i++) {
+      const s = sepals[i];
+      updateSepalGeometry(s, b);
+
+      const posAttr = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const cols = s.segsU + 1;
+      const rows = s.segsV + 1;
+
+      const res = shellBuffer.enforceOuterClearance(
+        arr,
+        cols,
+        rows,
+        s.angle,
+        0.02,
+        0.48,
+        1,
+        1
+      );
+      sepalAdjustments += res.adjusted;
+      if (res.maxPush > sepalMaxPush) sepalMaxPush = res.maxPush;
+      if (res.adjusted > 0) posAttr.needsUpdate = true;
+      s.mesh.geometry.computeVertexNormals();
+    }
+
+    return {
+      petalAdjustments,
+      petalMaxPush,
+      sepalAdjustments,
+      sepalMaxPush,
+      stamenClamped,
+    };
+  }
+
+  return {
+    flowerHead,
+    flowerCollisionMeshes,
+    updateHead,
+    dispose: () => {
+      geometries.forEach((g) => g.dispose());
+    },
+  };
+}
+
+export function createKrabatPottedKit(maxAnisotropy = 8): CultivarPottedKit {
+  const mats = createKrabatMaterials(maxAnisotropy);
+  return {
+    leafMaterial: mats.leafMaterial,
+    stemMaterial: mats.stemMaterial,
+    thornMaterial: mats.thornMaterial,
+    createStage: (initialBloom: number): FlowerHeadStage => {
+      const built = buildKrabatFlowerHead(mats, {
+        segsU: 12,
+        segsV: 10,
+        sepalSegsU: 4,
+        sepalSegsV: 8,
+        stamenCount: 32,
+        pistilCount: 8,
+        shellCols: 90,
+        shellRows: 70,
+        lowPolyStamen: true,
+      });
+      built.updateHead(initialBloom);
+      return compileFlowerHeadStage(
+        built.flowerHead,
+        (b) => {
+          built.updateHead(b);
+        },
+        built.dispose,
+        -0.72
+      );
+    },
+    dispose: mats.dispose,
+  };
+}
+
+export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAssembly {
+  const group = new THREE.Group();
+  group.name = 'KrabatRoseRoot';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+
+  const mats = createKrabatMaterials(maxAnisotropy);
+  const { leafMaterial, stemMaterial, thornMaterial } = mats;
+
+  const head = buildKrabatFlowerHead(mats, {
+    segsU: 22,
+    segsV: 24,
+    sepalSegsU: 8,
+    sepalSegsV: 16,
+    stamenCount: 84,
+    pistilCount: 24,
+    shellCols: 160,
+    shellRows: 128,
+    lowPolyStamen: false,
+  });
+  const { flowerHead, flowerCollisionMeshes } = head;
+  flowerHead.position.set(0, 0.42, 0);
+  group.add(flowerHead);
 
   // Slight poised botanical tilt
   flowerHead.rotation.x = 0.08;
@@ -1162,22 +1469,6 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
     });
   });
 
-  // Reusable collision buffer & temporary math objects
-  const shellBuffer = new SphericalShellBuffer(-0.18, 160, 128, -0.45, 1.45);
-  const flowerCollisionMeshes: THREE.Mesh[] = [
-    receptacleMesh,
-    ...petals.map((p) => p.mesh),
-    ...sepals.map((s) => s.mesh),
-  ];
-
-  const dummyPos = new THREE.Vector3();
-  const dummyDir = new THREE.Vector3();
-  const dummyTip = new THREE.Vector3();
-  const dummyQuat = new THREE.Quaternion();
-  const dummyScale = new THREE.Vector3();
-  const dummyMat = new THREE.Matrix4();
-  const yUp = new THREE.Vector3(0, 1, 0);
-
   let lastStats: CollisionStats = {
     petalAdjustments: 0,
     petalMaxPush: 0,
@@ -1187,193 +1478,13 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
     leafAdjustments: 0,
   };
 
-  /**
-   * Positions & orients all golden stamens & central pistils for the current `bloom`,
-   * clamping every stamen tip strictly inside the innermost petals' `minRho` envelope
-   * so golden anthers NEVER poke through closed/half-open petals!
-   */
-  function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
-    // Stamens stay compact inside the bud heart through bloom ~0.55 and unfurl generously as it opens
-    const stamenSpread = smoothstep(0.42, 1.0, bloom);
-    const heightScale = lerp(0.68, 1.08, smoothstep(0.25, 0.92, bloom));
-    let clampedCount = 0;
-
-    // Slight gentle show/hide safety at ultra-tight bud (keeps zero bleed inside tiny cone)
-    stamenGroup.visible = bloom > 0.08;
-
-    for (let i = 0; i < STAMEN_COUNT; i++) {
-      const sp = stamenSpecs[i];
-      const baseR = lerp(0.032, lerp(0.068, 0.148, sp.ringFrac), stamenSpread);
-      const bx = Math.sin(sp.angle) * baseR;
-      const bz = Math.cos(sp.angle) * baseR;
-      const by = 0.055;
-
-      const lean = lerp(0.06, lerp(0.18, 0.56, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
-      const dirAngle = sp.angle + sp.swayJitter;
-      dummyDir.set(
-        Math.sin(lean) * Math.sin(dirAngle),
-        Math.cos(lean),
-        Math.sin(lean) * Math.cos(dirAngle)
-      ).normalize();
-
-      let len = sp.height * heightScale;
-      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-
-      // Collision check against innermost petals' inner surface (`minRho` / `minR`)
-      const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
-      if (innerBound < 1e5) {
-        const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
-        const maxAllowed = Math.max(0.035, innerBound - 0.034);
-        if (tipRad > maxAllowed) {
-          // Gently tuck filament shorter & more upright inside the bud cavity
-          const shrink = Math.max(0.22, maxAllowed / tipRad);
-          len *= shrink;
-          dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-          clampedCount++;
-        }
-      }
-
-      dummyPos.set(bx, by, bz);
-      dummyQuat.setFromUnitVectors(yUp, dummyDir);
-      dummyScale.set(1, len, 1);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      filamentInst.setMatrixAt(i, dummyMat);
-
-      // Anther sits squarely atop the filament tip
-      dummyScale.setScalar(sp.antherScale * lerp(0.55, 1.08, smoothstep(0.35, 0.85, bloom)));
-      dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.35));
-      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
-      antherInst.setMatrixAt(i, dummyMat);
-    }
-
-    filamentInst.instanceMatrix.needsUpdate = true;
-    antherInst.instanceMatrix.needsUpdate = true;
-
-    // Central pistils
-    const pistilScale = lerp(0.62, 1.0, smoothstep(0.3, 0.9, bloom));
-    for (let i = 0; i < PISTIL_COUNT; i++) {
-      const ps = pistilSpecs[i];
-      const bx = Math.sin(ps.angle) * ps.radius * lerp(0.6, 1.0, stamenSpread);
-      const bz = Math.cos(ps.angle) * ps.radius * lerp(0.6, 1.0, stamenSpread);
-      const by = 0.055;
-      const lean = ps.lean * lerp(0.35, 1.0, stamenSpread);
-
-      dummyDir.set(
-        Math.sin(lean) * Math.sin(ps.angle),
-        Math.cos(lean),
-        Math.sin(lean) * Math.cos(ps.angle)
-      ).normalize();
-
-      const len = ps.height * pistilScale;
-      dummyPos.set(bx, by, bz);
-      dummyQuat.setFromUnitVectors(yUp, dummyDir);
-      dummyScale.set(1, len, 1);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      styleInst.setMatrixAt(i, dummyMat);
-
-      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-      dummyScale.setScalar(lerp(0.6, 1.0, stamenSpread));
-      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
-      stigmaInst.setMatrixAt(i, dummyMat);
-    }
-
-    styleInst.instanceMatrix.needsUpdate = true;
-    stigmaInst.instanceMatrix.needsUpdate = true;
-
-    return clampedCount;
-  }
-
   let currentBloom = clamp01(initialBloom);
 
   function setBloom(bloom: number): void {
     currentBloom = clamp01(bloom);
+    const headStats = head.updateHead(currentBloom);
 
-    // 1. Cylindrical radial shell (theta, y) -> maxR/minR eliminates claw-vs-tip polar overlap
-    //    at EVERY bloom stage (tight bud -> flat full bloom). Inner petals stay higher & narrower,
-    //    while outer petals flex smoothly outward past them without ripping claws off the receptacle.
-    shellBuffer.setMode('cylindrical');
-    shellBuffer.clear();
-    shellBuffer.addLatheReceptacle(receptacleProfile, 0.008);
-
-    let petalAdjustments = 0;
-    let petalMaxPush = 0;
-
-    // 2. Generate & resolve petals strictly inner -> outer so overlapping whorls never clip!
-    for (let i = 0; i < petals.length; i++) {
-      const p = petals[i];
-      updatePetalGeometry(p, currentBloom);
-
-      const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const cols = p.segsU + 1;
-      const rows = p.segsV + 1;
-
-      if (i > 0) {
-        const res = shellBuffer.enforceOuterClearance(
-          arr,
-          cols,
-          rows,
-          p.angle,
-          0.011, // natural velvet petal thickness clearance
-          currentBloom < 0.75 ? 0.32 : 0.18,
-          1,
-          1
-        );
-        petalAdjustments += res.adjusted;
-        if (res.maxPush > petalMaxPush) petalMaxPush = res.maxPush;
-        if (res.adjusted > 0) posAttr.needsUpdate = true;
-      }
-
-      // Compute clean normals after collision flexing
-      p.mesh.geometry.computeVertexNormals();
-
-      // Rasterize resolved petal surface into the shell buffer for subsequent outer petals & sepals.
-      // Track inner bound for the innermost 10 petals to contain the golden stamens cleanly!
-      const idxAttr = p.mesh.geometry.getIndex();
-      if (idxAttr) {
-        shellBuffer.addPetalMeshTriangles(
-          arr,
-          idxAttr.array as Uint16Array | Uint32Array,
-          p.angle,
-          true,
-          i < 10,
-          0.0
-        );
-      }
-    }
-
-    // 3. Position & clamp golden stamens and pistils strictly inside the inner petal cup
-    const stamenClamped = updateStamensAndPistils(currentBloom, shellBuffer);
-
-    // 4. Generate & resolve sepals strictly outside all petals & receptacle
-    let sepalAdjustments = 0;
-    let sepalMaxPush = 0;
-    for (let i = 0; i < sepals.length; i++) {
-      const s = sepals[i];
-      updateSepalGeometry(s, currentBloom);
-
-      const posAttr = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const cols = s.segsU + 1;
-      const rows = s.segsV + 1;
-
-      const res = shellBuffer.enforceOuterClearance(
-        arr,
-        cols,
-        rows,
-        s.angle,
-        0.02, // generous calyx clearance behind outer petals
-        0.48,
-        1,
-        1
-      );
-      sepalAdjustments += res.adjusted;
-      if (res.maxPush > sepalMaxPush) sepalMaxPush = res.maxPush;
-      if (res.adjusted > 0) posAttr.needsUpdate = true;
-      s.mesh.geometry.computeVertexNormals();
-    }
-
-    // 5. Resolve compound leaf collisions against flower head (petals + sepals), stem & other leaves
+    // Resolve compound leaf collisions against flower head (petals + sepals), stem & other leaves
     group.updateMatrixWorld(true);
     const leafAdjustments = resolveLeafCollisions(
       leafCollisionNodes,
@@ -1384,11 +1495,7 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
     );
 
     lastStats = {
-      petalAdjustments,
-      petalMaxPush,
-      sepalAdjustments,
-      sepalMaxPush,
-      stamenClamped,
+      ...headStats,
       leafAdjustments,
     };
   }
@@ -1402,9 +1509,10 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
     getBloom: () => currentBloom,
     getCollisionStats: () => ({ ...lastStats }),
     dispose: () => {
+      head.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
-      textureSets.forEach((t) => t.dispose());
+      mats.dispose();
     },
   };
 }

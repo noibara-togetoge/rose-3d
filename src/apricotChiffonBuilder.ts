@@ -11,6 +11,11 @@ import {
   SphericalShellBuffer,
 } from './collision';
 import type { RoseAssembly } from './roseBuilder';
+import {
+  compileFlowerHeadStage,
+  CultivarPottedKit,
+  FlowerHeadStage,
+} from './flowerPrototype';
 
 interface ApricotPetalData {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
@@ -858,15 +863,24 @@ function createThornGeometry(): THREE.BufferGeometry {
  * - Warm amber-gold stamens tucked inside the ruffled rosette heart at fuller bloom
  * - Kordes glossy deep-green serrated foliage & gracefully arched stem
  */
-export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62): RoseAssembly {
-  const group = new THREE.Group();
-  group.name = 'ApricotChiffonRoseRoot';
+interface ApricotMaterials {
+  petalBands: THREE.MeshPhysicalMaterial[];
+  leafMaterial: THREE.MeshPhysicalMaterial;
+  stemMaterial: THREE.MeshPhysicalMaterial;
+  sepalMaterial: THREE.MeshPhysicalMaterial;
+  thornMaterial: THREE.MeshPhysicalMaterial;
+  filamentMat: THREE.MeshPhysicalMaterial;
+  antherMat: THREE.MeshPhysicalMaterial;
+  pistilStyleMat: THREE.MeshPhysicalMaterial;
+  pistilStigmaMat: THREE.MeshPhysicalMaterial;
+  discMat: THREE.MeshStandardMaterial;
+  dispose: () => void;
+}
 
-  const geometries: THREE.BufferGeometry[] = [];
+function createApricotMaterials(maxAnisotropy: number): ApricotMaterials {
   const materials: THREE.Material[] = [];
   const textureSets: ProceduralTextureSet[] = [];
 
-  // 3 specialized whorl texture sets: vivid mango-apricot core -> coral-apricot mid -> soft peach outer
   const innerTex = createApricotChiffonPetalTextures(maxAnisotropy, {
     whorlFactor: 0.06,
     seedOffset: 0,
@@ -884,7 +898,6 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
   const stemTextures = createStemTextures(maxAnisotropy);
   textureSets.push(innerTex, midTex, outerTex, sepalTextures, leafTextures, stemTextures);
 
-  // === 5 Smooth Subsurface Chiffon Material Bands (rich glowing apricot warmth!) ===
   const BAND_COUNT = 5;
   const petalBands: THREE.MeshPhysicalMaterial[] = [];
   const innerEmissive = new THREE.Color('#e6580c');
@@ -926,7 +939,6 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
     materials.push(mat);
   }
 
-  // Glossy deep forest-green Kordes foliage
   const leafMaterial = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#e4f2e0'),
     map: leafTextures.map,
@@ -986,7 +998,6 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
   });
   materials.push(thornMaterial);
 
-  // Warm tangerine-amber stamens peeking deep in full-bloom rosette (Photo 1 & 2!)
   const filamentMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#e8841c'),
     emissive: new THREE.Color('#682604'),
@@ -1026,30 +1037,65 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
   });
   materials.push(pistilStigmaMat);
 
-  // === Flower Head Group ===
+  const discMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#d87022'),
+    emissive: new THREE.Color('#6a2204'),
+    emissiveIntensity: 0.45,
+    roughness: 0.85,
+    metalness: 0.0,
+  });
+  materials.push(discMat);
+
+  return {
+    petalBands,
+    leafMaterial,
+    stemMaterial,
+    sepalMaterial,
+    thornMaterial,
+    filamentMat,
+    antherMat,
+    pistilStyleMat,
+    pistilStigmaMat,
+    discMat,
+    dispose: () => {
+      materials.forEach((m) => m.dispose());
+      textureSets.forEach((t) => t.dispose());
+    },
+  };
+}
+
+interface ApricotHeadLod {
+  segsU: number;
+  segsV: number;
+  sepalSegsU: number;
+  sepalSegsV: number;
+  stamenCount: number;
+  pistilCount: number;
+  shellCols: number;
+  shellRows: number;
+  lowPolyStamen: boolean;
+}
+
+function buildApricotFlowerHead(mats: ApricotMaterials, lod: ApricotHeadLod) {
+  const geometries: THREE.BufferGeometry[] = [];
   const flowerHead = new THREE.Group();
   flowerHead.name = 'ApricotChiffonFlowerHead';
-  flowerHead.position.set(0, 0.42, 0);
-  group.add(flowerHead);
 
-  // 54 smooth wavy chiffon petals (`segsU = 44`, `segsV = 18`)
+  const BAND_COUNT = mats.petalBands.length;
   const rng = mulberry32(202405);
   const petals: ApricotPetalData[] = [];
-  const segsU = 44;
-  const segsV = 18;
+  const { segsU, segsV, sepalSegsU, sepalSegsV } = lod;
 
   for (let i = 0; i < PETAL_COUNT; i++) {
     const t = i / (PETAL_COUNT - 1);
     const angle = i * GOLDEN_ANGLE;
 
     const notchStrength = (0.014 + rng() * 0.024) * (t > 0.16 ? 1.0 : 0.45);
-    // Graceful rounded scalloped silhouette across s in [-1, 1] (2.0..3.0 primary + 3.8..5.2 secondary)
     const scallopFreq1 = Math.PI * (2.0 + rng() * 1.05);
     const scallopPhase1 = rng() * Math.PI * 2;
     const scallopFreq2 = Math.PI * (3.8 + rng() * 1.4);
     const scallopPhase2 = rng() * Math.PI * 2;
     const scallopAmp = (0.78 + rng() * 0.44) * lerp(0.75, 1.15, smoothstep(0.12, 0.85, t));
-
     const coralTint = (rng() - 0.38) * 1.5;
 
     const sp: ScallopParams = {
@@ -1065,7 +1111,7 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
     geometries.push(geo);
 
     const bandIdx = Math.min(BAND_COUNT - 1, Math.floor(t * BAND_COUNT));
-    const mesh = new THREE.Mesh(geo, petalBands[bandIdx]);
+    const mesh = new THREE.Mesh(geo, mats.petalBands[bandIdx]);
     mesh.name = `ApricotChiffonPetal_${i}`;
     mesh.rotation.y = angle;
     mesh.castShadow = true;
@@ -1081,7 +1127,6 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
       heightScale: 0.93 + rng() * 0.13,
       cupDepthScale: 0.88 + rng() * 0.2,
       twistOffset: 0.15 * (1 - t) + 0.022 + (rng() - 0.5) * 0.06,
-      // Smooth silky 3D chiffon wave parameters (2.2..3.9 rounded waves per petal, zero paper crinkles!)
       macroFreq: Math.PI * (1.0 + rng() * 0.62),
       macroPhase: rng() * Math.PI * 2,
       macroAmp: 0.038 + rng() * 0.022,
@@ -1106,41 +1151,31 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
     });
   }
 
-  // Receptacle / hip
   const receptacleProfile = getApricotReceptacleProfile();
-  const receptacleGeo = new THREE.LatheGeometry(receptacleProfile, 32);
+  const receptacleGeo = new THREE.LatheGeometry(receptacleProfile, lod.lowPolyStamen ? 18 : 32);
   receptacleGeo.computeVertexNormals();
   geometries.push(receptacleGeo);
-  const receptacleMesh = new THREE.Mesh(receptacleGeo, stemMaterial);
+  const receptacleMesh = new THREE.Mesh(receptacleGeo, mats.stemMaterial);
   receptacleMesh.name = 'Receptacle';
   receptacleMesh.castShadow = true;
   receptacleMesh.receiveShadow = true;
   flowerHead.add(receptacleMesh);
 
-  const discGeo = new THREE.CylinderGeometry(0.265, 0.2, 0.09, 28);
+  const discGeo = new THREE.CylinderGeometry(0.265, 0.2, 0.09, lod.lowPolyStamen ? 16 : 28);
   geometries.push(discGeo);
-  const discMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#d87022'),
-    emissive: new THREE.Color('#6a2204'),
-    emissiveIntensity: 0.45,
-    roughness: 0.85,
-    metalness: 0.0,
-  });
-  materials.push(discMat);
-  const discMesh = new THREE.Mesh(discGeo, discMat);
+  const discMesh = new THREE.Mesh(discGeo, mats.discMat);
   discMesh.name = 'NectarDisc';
   discMesh.position.set(0, 0.012, 0);
   flowerHead.add(discMesh);
 
-  // === Warm Golden-Amber Stamen & Pistil Core ===
   const stamenGroup = new THREE.Group();
   stamenGroup.name = 'StamenAndPistilCluster';
   flowerHead.add(stamenGroup);
 
-  const STAMEN_COUNT = 46;
+  const STAMEN_COUNT = lod.stamenCount;
   const stamenSpecs: StamenSpec[] = [];
   for (let i = 0; i < STAMEN_COUNT; i++) {
-    const frac = i / (STAMEN_COUNT - 1);
+    const frac = i / Math.max(1, STAMEN_COUNT - 1);
     stamenSpecs.push({
       angle: i * GOLDEN_ANGLE + (rng() - 0.5) * 0.14,
       ringFrac: frac,
@@ -1152,19 +1187,26 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
     });
   }
 
-  const filamentGeo = new THREE.CylinderGeometry(0.0034, 0.0056, 1.0, 6);
+  const filamentGeo = new THREE.CylinderGeometry(
+    0.0034,
+    0.0056,
+    1.0,
+    lod.lowPolyStamen ? 4 : 6
+  );
   filamentGeo.translate(0, 0.5, 0);
   geometries.push(filamentGeo);
 
-  const antherGeo = new THREE.CapsuleGeometry(0.0115, 0.014, 5, 8);
+  const antherGeo = lod.lowPolyStamen
+    ? new THREE.IcosahedronGeometry(0.013, 0)
+    : new THREE.CapsuleGeometry(0.0115, 0.014, 5, 8);
   antherGeo.scale(1.12, 0.85, 0.95);
   geometries.push(antherGeo);
 
-  const filamentInst = new THREE.InstancedMesh(filamentGeo, filamentMat, STAMEN_COUNT);
+  const filamentInst = new THREE.InstancedMesh(filamentGeo, mats.filamentMat, STAMEN_COUNT);
   filamentInst.name = 'StamenFilaments';
   stamenGroup.add(filamentInst);
 
-  const antherInst = new THREE.InstancedMesh(antherGeo, antherMat, STAMEN_COUNT);
+  const antherInst = new THREE.InstancedMesh(antherGeo, mats.antherMat, STAMEN_COUNT);
   antherInst.name = 'StamenAnthers';
   const tmpColor = new THREE.Color();
   for (let i = 0; i < STAMEN_COUNT; i++) {
@@ -1180,10 +1222,10 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
   if (antherInst.instanceColor) antherInst.instanceColor.needsUpdate = true;
   stamenGroup.add(antherInst);
 
-  const PISTIL_COUNT = 16;
+  const PISTIL_COUNT = lod.pistilCount;
   const pistilSpecs: PistilSpec[] = [];
   for (let i = 0; i < PISTIL_COUNT; i++) {
-    const f = i / PISTIL_COUNT;
+    const f = i / Math.max(1, PISTIL_COUNT);
     pistilSpecs.push({
       angle: i * GOLDEN_ANGLE * 1.05,
       radius: Math.sqrt(f) * 0.04,
@@ -1191,28 +1233,34 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
       lean: Math.sqrt(f) * 0.12 + (rng() - 0.5) * 0.04,
     });
   }
-  const styleGeo = new THREE.CylinderGeometry(0.0038, 0.0054, 1.0, 6);
+  const styleGeo = new THREE.CylinderGeometry(
+    0.0038,
+    0.0054,
+    1.0,
+    lod.lowPolyStamen ? 4 : 6
+  );
   styleGeo.translate(0, 0.5, 0);
   geometries.push(styleGeo);
-  const stigmaGeo = new THREE.SphereGeometry(0.009, 8, 6);
+  const stigmaGeo = lod.lowPolyStamen
+    ? new THREE.IcosahedronGeometry(0.009, 0)
+    : new THREE.SphereGeometry(0.009, 8, 6);
   stigmaGeo.scale(1.1, 0.72, 1.1);
   geometries.push(stigmaGeo);
 
-  const styleInst = new THREE.InstancedMesh(styleGeo, pistilStyleMat, PISTIL_COUNT);
+  const styleInst = new THREE.InstancedMesh(styleGeo, mats.pistilStyleMat, PISTIL_COUNT);
   styleInst.name = 'PistilStyles';
   stamenGroup.add(styleInst);
 
-  const stigmaInst = new THREE.InstancedMesh(stigmaGeo, pistilStigmaMat, PISTIL_COUNT);
+  const stigmaInst = new THREE.InstancedMesh(stigmaGeo, mats.pistilStigmaMat, PISTIL_COUNT);
   stigmaInst.name = 'PistilStigmas';
   stamenGroup.add(stigmaInst);
 
-  // 5 Slender Pointed Sepals
   const sepals: SepalData[] = [];
   for (let i = 0; i < 5; i++) {
     const angle = (i / 5) * Math.PI * 2 + 0.38;
-    const sGeo = createSepalGeometry(8, 16);
+    const sGeo = createSepalGeometry(sepalSegsU, sepalSegsV);
     geometries.push(sGeo);
-    const sMesh = new THREE.Mesh(sGeo, sepalMaterial);
+    const sMesh = new THREE.Mesh(sGeo, mats.sepalMaterial);
     sMesh.name = `Sepal_${i}`;
     sMesh.rotation.y = angle;
     sMesh.castShadow = true;
@@ -1224,10 +1272,269 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
       lengthScale: 0.94 + rng() * 0.15,
       widthScale: 0.92 + rng() * 0.16,
       curlJitter: (rng() - 0.5) * 0.18,
-      segsU: 8,
-      segsV: 16,
+      segsU: sepalSegsU,
+      segsV: sepalSegsV,
     });
   }
+
+  const shellBuffer = new SphericalShellBuffer(-0.18, lod.shellCols, lod.shellRows, -0.45, 1.65);
+  const flowerCollisionMeshes: THREE.Mesh[] = [
+    receptacleMesh,
+    ...petals.map((p) => p.mesh),
+    ...sepals.map((s) => s.mesh),
+  ];
+
+  const dummyPos = new THREE.Vector3();
+  const dummyDir = new THREE.Vector3();
+  const dummyTip = new THREE.Vector3();
+  const dummyQuat = new THREE.Quaternion();
+  const dummyScale = new THREE.Vector3();
+  const dummyMat = new THREE.Matrix4();
+  const yUp = new THREE.Vector3(0, 1, 0);
+
+  function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
+    const stamenSpread = smoothstep(0.64, 1.0, bloom);
+    const heightScale = lerp(0.5, 0.96, smoothstep(0.58, 1.0, bloom));
+    let clampedCount = 0;
+
+    stamenGroup.visible = bloom > 0.58;
+
+    for (let i = 0; i < STAMEN_COUNT; i++) {
+      const sp = stamenSpecs[i];
+      const baseR = lerp(0.016, lerp(0.028, 0.068, sp.ringFrac), stamenSpread);
+      const bx = Math.sin(sp.angle) * baseR;
+      const bz = Math.cos(sp.angle) * baseR;
+      const by = 0.055;
+
+      const lean =
+        lerp(0.04, lerp(0.1, 0.28, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
+      const dirAngle = sp.angle + sp.swayJitter;
+      dummyDir
+        .set(
+          Math.sin(lean) * Math.sin(dirAngle),
+          Math.cos(lean),
+          Math.sin(lean) * Math.cos(dirAngle)
+        )
+        .normalize();
+
+      let len = sp.height * heightScale;
+      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+
+      const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
+      if (innerBound < 1e5) {
+        const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
+        const maxAllowed = Math.max(0.022, innerBound - 0.02);
+        if (tipRad > maxAllowed) {
+          const shrink = Math.max(0.22, maxAllowed / tipRad);
+          len *= shrink;
+          dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+          clampedCount++;
+        }
+      }
+
+      dummyPos.set(bx, by, bz);
+      dummyQuat.setFromUnitVectors(yUp, dummyDir);
+      dummyScale.set(1, len, 1);
+      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+      filamentInst.setMatrixAt(i, dummyMat);
+
+      dummyScale.setScalar(sp.antherScale * lerp(0.48, 0.98, smoothstep(0.62, 0.98, bloom)));
+      dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.3));
+      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
+      antherInst.setMatrixAt(i, dummyMat);
+    }
+
+    filamentInst.instanceMatrix.needsUpdate = true;
+    antherInst.instanceMatrix.needsUpdate = true;
+
+    const pistilScale = lerp(0.52, 0.9, smoothstep(0.58, 1.0, bloom));
+    for (let i = 0; i < PISTIL_COUNT; i++) {
+      const ps = pistilSpecs[i];
+      const bx = Math.sin(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
+      const bz = Math.cos(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
+      const by = 0.055;
+      const lean = ps.lean * lerp(0.3, 1.0, stamenSpread);
+
+      dummyDir
+        .set(
+          Math.sin(lean) * Math.sin(ps.angle),
+          Math.cos(lean),
+          Math.sin(lean) * Math.cos(ps.angle)
+        )
+        .normalize();
+
+      const len = ps.height * pistilScale;
+      dummyPos.set(bx, by, bz);
+      dummyQuat.setFromUnitVectors(yUp, dummyDir);
+      dummyScale.set(1, len, 1);
+      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+      styleInst.setMatrixAt(i, dummyMat);
+
+      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
+      dummyScale.setScalar(lerp(0.5, 0.92, stamenSpread));
+      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
+      stigmaInst.setMatrixAt(i, dummyMat);
+    }
+
+    styleInst.instanceMatrix.needsUpdate = true;
+    stigmaInst.instanceMatrix.needsUpdate = true;
+
+    return clampedCount;
+  }
+
+  function updateHead(bloom: number) {
+    const b = clamp01(bloom);
+    shellBuffer.setMode('cylindrical');
+    shellBuffer.clear();
+    shellBuffer.addLatheReceptacle(receptacleProfile, 0.008);
+
+    let petalAdjustments = 0;
+    let petalMaxPush = 0;
+
+    for (let i = 0; i < petals.length; i++) {
+      const p = petals[i];
+      updateApricotPetalGeometry(p, b);
+
+      const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const cols = p.segsU + 1;
+      const rows = p.segsV + 1;
+
+      if (i > 0) {
+        const res = shellBuffer.enforceOuterClearance(
+          arr,
+          cols,
+          rows,
+          p.angle,
+          0.0068,
+          0.34,
+          1,
+          1
+        );
+        petalAdjustments += res.adjusted;
+        if (res.maxPush > petalMaxPush) petalMaxPush = res.maxPush;
+        if (res.adjusted > 0) posAttr.needsUpdate = true;
+      }
+
+      p.mesh.geometry.computeVertexNormals();
+
+      const idxAttr = p.mesh.geometry.getIndex();
+      if (idxAttr) {
+        shellBuffer.addPetalMeshTriangles(
+          arr,
+          idxAttr.array as Uint16Array | Uint32Array,
+          p.angle,
+          true,
+          i < 14,
+          0.004
+        );
+      }
+    }
+
+    const stamenClamped = updateStamensAndPistils(b, shellBuffer);
+
+    let sepalAdjustments = 0;
+    let sepalMaxPush = 0;
+    for (let i = 0; i < sepals.length; i++) {
+      const s = sepals[i];
+      updateSepalGeometry(s, b);
+
+      const posAttr = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const cols = s.segsU + 1;
+      const rows = s.segsV + 1;
+
+      const res = shellBuffer.enforceOuterClearance(
+        arr,
+        cols,
+        rows,
+        s.angle,
+        0.02,
+        0.48,
+        1,
+        1
+      );
+      sepalAdjustments += res.adjusted;
+      if (res.maxPush > sepalMaxPush) sepalMaxPush = res.maxPush;
+      if (res.adjusted > 0) posAttr.needsUpdate = true;
+      s.mesh.geometry.computeVertexNormals();
+    }
+
+    return {
+      petalAdjustments,
+      petalMaxPush,
+      sepalAdjustments,
+      sepalMaxPush,
+      stamenClamped,
+    };
+  }
+
+  return {
+    flowerHead,
+    flowerCollisionMeshes,
+    updateHead,
+    dispose: () => {
+      geometries.forEach((g) => g.dispose());
+    },
+  };
+}
+
+export function createApricotChiffonPottedKit(maxAnisotropy = 8): CultivarPottedKit {
+  const mats = createApricotMaterials(maxAnisotropy);
+  return {
+    leafMaterial: mats.leafMaterial,
+    stemMaterial: mats.stemMaterial,
+    thornMaterial: mats.thornMaterial,
+    createStage: (initialBloom: number): FlowerHeadStage => {
+      const built = buildApricotFlowerHead(mats, {
+        segsU: 16,
+        segsV: 8,
+        sepalSegsU: 4,
+        sepalSegsV: 8,
+        stamenCount: 20,
+        pistilCount: 6,
+        shellCols: 90,
+        shellRows: 70,
+        lowPolyStamen: true,
+      });
+      built.updateHead(initialBloom);
+      return compileFlowerHeadStage(
+        built.flowerHead,
+        (b) => {
+          built.updateHead(b);
+        },
+        built.dispose,
+        -0.72
+      );
+    },
+    dispose: mats.dispose,
+  };
+}
+
+export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62): RoseAssembly {
+  const group = new THREE.Group();
+  group.name = 'ApricotChiffonRoseRoot';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+
+  const mats = createApricotMaterials(maxAnisotropy);
+  const { leafMaterial, stemMaterial, thornMaterial } = mats;
+
+  const head = buildApricotFlowerHead(mats, {
+    segsU: 44,
+    segsV: 18,
+    sepalSegsU: 8,
+    sepalSegsV: 16,
+    stamenCount: 46,
+    pistilCount: 16,
+    shellCols: 180,
+    shellRows: 140,
+    lowPolyStamen: false,
+  });
+  const { flowerHead, flowerCollisionMeshes } = head;
+  flowerHead.position.set(0, 0.42, 0);
+  group.add(flowerHead);
 
   flowerHead.rotation.x = 0.14;
   flowerHead.rotation.z = -0.04;
@@ -1342,21 +1649,6 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
     });
   });
 
-  const shellBuffer = new SphericalShellBuffer(-0.18, 180, 140, -0.45, 1.65);
-  const flowerCollisionMeshes: THREE.Mesh[] = [
-    receptacleMesh,
-    ...petals.map((p) => p.mesh),
-    ...sepals.map((s) => s.mesh),
-  ];
-
-  const dummyPos = new THREE.Vector3();
-  const dummyDir = new THREE.Vector3();
-  const dummyTip = new THREE.Vector3();
-  const dummyQuat = new THREE.Quaternion();
-  const dummyScale = new THREE.Vector3();
-  const dummyMat = new THREE.Matrix4();
-  const yUp = new THREE.Vector3(0, 1, 0);
-
   let lastStats: CollisionStats = {
     petalAdjustments: 0,
     petalMaxPush: 0,
@@ -1366,178 +1658,11 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
     leafAdjustments: 0,
   };
 
-  function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
-    const stamenSpread = smoothstep(0.64, 1.0, bloom);
-    const heightScale = lerp(0.5, 0.96, smoothstep(0.58, 1.0, bloom));
-    let clampedCount = 0;
-
-    stamenGroup.visible = bloom > 0.58;
-
-    for (let i = 0; i < STAMEN_COUNT; i++) {
-      const sp = stamenSpecs[i];
-      const baseR = lerp(0.016, lerp(0.028, 0.068, sp.ringFrac), stamenSpread);
-      const bx = Math.sin(sp.angle) * baseR;
-      const bz = Math.cos(sp.angle) * baseR;
-      const by = 0.055;
-
-      const lean =
-        lerp(0.04, lerp(0.1, 0.28, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
-      const dirAngle = sp.angle + sp.swayJitter;
-      dummyDir
-        .set(
-          Math.sin(lean) * Math.sin(dirAngle),
-          Math.cos(lean),
-          Math.sin(lean) * Math.cos(dirAngle)
-        )
-        .normalize();
-
-      let len = sp.height * heightScale;
-      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-
-      const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
-      if (innerBound < 1e5) {
-        const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
-        const maxAllowed = Math.max(0.022, innerBound - 0.02);
-        if (tipRad > maxAllowed) {
-          const shrink = Math.max(0.22, maxAllowed / tipRad);
-          len *= shrink;
-          dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-          clampedCount++;
-        }
-      }
-
-      dummyPos.set(bx, by, bz);
-      dummyQuat.setFromUnitVectors(yUp, dummyDir);
-      dummyScale.set(1, len, 1);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      filamentInst.setMatrixAt(i, dummyMat);
-
-      dummyScale.setScalar(sp.antherScale * lerp(0.48, 0.98, smoothstep(0.62, 0.98, bloom)));
-      dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.3));
-      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
-      antherInst.setMatrixAt(i, dummyMat);
-    }
-
-    filamentInst.instanceMatrix.needsUpdate = true;
-    antherInst.instanceMatrix.needsUpdate = true;
-
-    const pistilScale = lerp(0.52, 0.9, smoothstep(0.58, 1.0, bloom));
-    for (let i = 0; i < PISTIL_COUNT; i++) {
-      const ps = pistilSpecs[i];
-      const bx = Math.sin(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
-      const bz = Math.cos(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
-      const by = 0.055;
-      const lean = ps.lean * lerp(0.3, 1.0, stamenSpread);
-
-      dummyDir
-        .set(
-          Math.sin(lean) * Math.sin(ps.angle),
-          Math.cos(lean),
-          Math.sin(lean) * Math.cos(ps.angle)
-        )
-        .normalize();
-
-      const len = ps.height * pistilScale;
-      dummyPos.set(bx, by, bz);
-      dummyQuat.setFromUnitVectors(yUp, dummyDir);
-      dummyScale.set(1, len, 1);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      styleInst.setMatrixAt(i, dummyMat);
-
-      dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-      dummyScale.setScalar(lerp(0.5, 0.92, stamenSpread));
-      dummyMat.compose(dummyTip, dummyQuat, dummyScale);
-      stigmaInst.setMatrixAt(i, dummyMat);
-    }
-
-    styleInst.instanceMatrix.needsUpdate = true;
-    stigmaInst.instanceMatrix.needsUpdate = true;
-
-    return clampedCount;
-  }
-
   let currentBloom = clamp01(initialBloom);
 
   function setBloom(bloom: number): void {
     currentBloom = clamp01(bloom);
-
-    // Stay in cylindrical mode across the full bloom range so stacked ruffled tiers
-    // never suffer spherical mode transition jumps or claw lifting!
-    shellBuffer.setMode('cylindrical');
-    shellBuffer.clear();
-    shellBuffer.addLatheReceptacle(receptacleProfile, 0.008);
-
-    let petalAdjustments = 0;
-    let petalMaxPush = 0;
-
-    for (let i = 0; i < petals.length; i++) {
-      const p = petals[i];
-      updateApricotPetalGeometry(p, currentBloom);
-
-      const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const cols = p.segsU + 1;
-      const rows = p.segsV + 1;
-
-      if (i > 0) {
-        const res = shellBuffer.enforceOuterClearance(
-          arr,
-          cols,
-          rows,
-          p.angle,
-          0.0068,
-          0.34,
-          1,
-          1
-        );
-        petalAdjustments += res.adjusted;
-        if (res.maxPush > petalMaxPush) petalMaxPush = res.maxPush;
-        if (res.adjusted > 0) posAttr.needsUpdate = true;
-      }
-
-      p.mesh.geometry.computeVertexNormals();
-
-      const idxAttr = p.mesh.geometry.getIndex();
-      if (idxAttr) {
-        shellBuffer.addPetalMeshTriangles(
-          arr,
-          idxAttr.array as Uint16Array | Uint32Array,
-          p.angle,
-          true,
-          i < 14,
-          0.004
-        );
-      }
-    }
-
-    const stamenClamped = updateStamensAndPistils(currentBloom, shellBuffer);
-
-    let sepalAdjustments = 0;
-    let sepalMaxPush = 0;
-    for (let i = 0; i < sepals.length; i++) {
-      const s = sepals[i];
-      updateSepalGeometry(s, currentBloom);
-
-      const posAttr = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const cols = s.segsU + 1;
-      const rows = s.segsV + 1;
-
-      const res = shellBuffer.enforceOuterClearance(
-        arr,
-        cols,
-        rows,
-        s.angle,
-        0.02,
-        0.48,
-        1,
-        1
-      );
-      sepalAdjustments += res.adjusted;
-      if (res.maxPush > sepalMaxPush) sepalMaxPush = res.maxPush;
-      if (res.adjusted > 0) posAttr.needsUpdate = true;
-      s.mesh.geometry.computeVertexNormals();
-    }
+    const headStats = head.updateHead(currentBloom);
 
     group.updateMatrixWorld(true);
     const leafAdjustments = resolveLeafCollisions(
@@ -1549,11 +1674,7 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
     );
 
     lastStats = {
-      petalAdjustments,
-      petalMaxPush,
-      sepalAdjustments,
-      sepalMaxPush,
-      stamenClamped,
+      ...headStats,
       leafAdjustments,
     };
   }
@@ -1566,9 +1687,10 @@ export function buildApricotChiffonRose(maxAnisotropy = 8, initialBloom = 0.62):
     getBloom: () => currentBloom,
     getCollisionStats: () => ({ ...lastStats }),
     dispose: () => {
+      head.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
-      textureSets.forEach((t) => t.dispose());
+      mats.dispose();
     },
   };
 }
