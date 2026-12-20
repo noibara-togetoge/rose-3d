@@ -172,6 +172,10 @@ body {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
+.dot-apricot-chiffon {
+  background: radial-gradient(circle at 38% 38%, #f89838 0%, #f89b6e 56%, #fce3c4 100%);
+}
+
 .dot-enchanted-peace {
   background: radial-gradient(circle at 38% 38%, #fae068 0%, #f8b878 52%, #eb4a7e 100%);
 }

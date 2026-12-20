@@ -6,10 +6,11 @@ import GUI from 'lil-gui';
 import { buildCrimsonRose, RoseAssembly } from './roseBuilder';
 import { buildChristianaRose } from './christianaBuilder';
 import { buildEnchantedPeaceRose } from './enchantedPeaceBuilder';
+import { buildApricotChiffonRose } from './apricotChiffonBuilder';
 import { kelvinToColor } from './colorTemp';
 
 type BackgroundKey = 'darkroom' | 'warmStudio' | 'gray';
-type CultivarKey = 'enchantedPeace' | 'christiana' | 'krabat';
+type CultivarKey = 'apricotChiffon' | 'enchantedPeace' | 'christiana' | 'krabat';
 
 interface CultivarMeta {
   key: CultivarKey;
@@ -21,6 +22,14 @@ interface CultivarMeta {
 }
 
 const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
+  apricotChiffon: {
+    key: 'apricotChiffon',
+    titleEn: 'Apricot Chiffon',
+    titleJp: 'コルデス — アプリコット〜桃の波状弁カップ咲き',
+    docTitle: 'Apricot Chiffon — コルデス アプリコットシフォン 3D',
+    defaultBloom: 0.62,
+    build: buildApricotChiffonRose,
+  },
   enchantedPeace: {
     key: 'enchantedPeace',
     titleEn: 'Enchanted Peace',
@@ -165,9 +174,12 @@ function init(): void {
   const params = new URLSearchParams(window.location.search);
   const paramRose = params.get('rose');
   const initialCultivar: CultivarKey =
-    paramRose === 'krabat' || paramRose === 'christiana' || paramRose === 'enchantedPeace'
+    paramRose === 'krabat' ||
+    paramRose === 'christiana' ||
+    paramRose === 'enchantedPeace' ||
+    paramRose === 'apricotChiffon'
       ? paramRose
-      : 'enchantedPeace';
+      : 'apricotChiffon';
   const paramBg = params.get('bg');
   const initialBg: BackgroundKey =
     paramBg === 'darkroom' || paramBg === 'warmStudio' || paramBg === 'gray'
@@ -324,10 +336,16 @@ function init(): void {
   function updateExposure(): void {
     const theme = BACKGROUNDS[state.background];
     if (!theme) return;
-    // Preserve highlight headroom on bright petals (white Christiana & yellow-coral Enchanted Peace)
+    // Preserve highlight headroom on bright petals (white Christiana, yellow-coral Enchanted Peace & Apricot Chiffon)
     const baseExp = theme.isLight ? 0.98 : 1.08;
     const cultivarFactor =
-      state.cultivar === 'christiana' ? 0.92 : state.cultivar === 'enchantedPeace' ? 0.94 : 1.0;
+      state.cultivar === 'christiana'
+        ? 0.92
+        : state.cultivar === 'enchantedPeace'
+          ? 0.94
+          : state.cultivar === 'apricotChiffon'
+            ? 0.95
+            : 1.0;
     renderer.toneMappingExposure = baseExp * cultivarFactor;
   }
 
@@ -423,6 +441,7 @@ function init(): void {
   // Cultivar selector right at the top of the panel
   cultivarController = gui
     .add(state, 'cultivar', {
+      アプリコットシフォン: 'apricotChiffon',
       エンチャンテッドピース: 'enchantedPeace',
       クリスティアーナ: 'christiana',
       クラバート: 'krabat',
