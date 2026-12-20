@@ -3,10 +3,49 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import GUI from 'lil-gui';
-import { buildCrimsonRose } from './roseBuilder';
+import { buildCrimsonRose, RoseAssembly } from './roseBuilder';
+import { buildChristianaRose } from './christianaBuilder';
+import { buildEnchantedPeaceRose } from './enchantedPeaceBuilder';
 import { kelvinToColor } from './colorTemp';
 
 type BackgroundKey = 'darkroom' | 'warmStudio' | 'gray';
+type CultivarKey = 'enchantedPeace' | 'christiana' | 'krabat';
+
+interface CultivarMeta {
+  key: CultivarKey;
+  titleEn: string;
+  titleJp: string;
+  docTitle: string;
+  defaultBloom: number;
+  build: (maxAnisotropy: number, initialBloom: number) => RoseAssembly;
+}
+
+const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
+  enchantedPeace: {
+    key: 'enchantedPeace',
+    titleEn: 'Enchanted Peace',
+    titleJp: 'メイアン — 黄から桃覆輪の半剣弁高芯咲き',
+    docTitle: 'Enchanted Peace — メイアン エンチャンテッド ピース 3D',
+    defaultBloom: 0.56,
+    build: buildEnchantedPeaceRose,
+  },
+  christiana: {
+    key: 'christiana',
+    titleEn: 'Herzogin Christiana',
+    titleJp: 'コルデス — 白から淡桃のディープカップ咲き',
+    docTitle: 'Herzogin Christiana — コルデス クリスティアーナ 3D',
+    defaultBloom: 0.56,
+    build: buildChristianaRose,
+  },
+  krabat: {
+    key: 'krabat',
+    titleEn: 'Krabat',
+    titleJp: 'ロサオリエンティス — 黒赤ビロードの剣弁咲き',
+    docTitle: 'Krabat — ロサオリエンティス クラバート 3D',
+    defaultBloom: 0.56,
+    build: buildCrimsonRose,
+  },
+};
 
 interface CameraPreset {
   position: THREE.Vector3;
@@ -14,22 +53,22 @@ interface CameraPreset {
 }
 
 const CAMERA_PRESETS: Record<string, CameraPreset> = {
-  // 正面：高芯シルエットと茎・葉のバランスを美しく収める
+  // 正面：シルエットと茎・葉のバランスを美しく収める
   front: {
     position: new THREE.Vector3(0.45, 0.55, 7.6),
     target: new THREE.Vector3(0.0, -0.55, 0.0),
   },
-  // 斜め上：剣弁の反りと黄金角スパイラルが一番映える鑑賞角
+  // 斜め上：花弁の重なりと黄金角スパイラルが一番映える鑑賞角
   threeQuarter: {
     position: new THREE.Vector3(3.4, 3.15, 4.6),
     target: new THREE.Vector3(0.0, -0.05, 0.0),
   },
-  // 真上：葉序（黄金角 137.5°）の渦を鑑賞
+  // 真上：葉序（黄金角 137.5°）の渦と花芯を鑑賞
   top: {
     position: new THREE.Vector3(0.01, 4.55, 0.35),
     target: new THREE.Vector3(0.0, 0.65, 0.0),
   },
-  // 接写：ベルベット感と葉脈・剣弁の先端に迫るマクロ視点
+  // 接写：花弁の質感と重なりに迫るマクロ視点
   closeup: {
     position: new THREE.Vector3(1.25, 1.8, 2.35),
     target: new THREE.Vector3(0.0, 0.85, 0.0),
@@ -115,6 +154,33 @@ function init(): void {
   if (!container) return;
 
   const titleOverlay = document.querySelector('.title-overlay');
+  const titleEnEl = document.getElementById('title-en');
+  const titleJpEl = document.getElementById('title-jp');
+  const cultivarSwitcherEl = document.querySelector('.cultivar-switcher');
+  const cultivarButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.cultivar-btn')
+  );
+
+  // Optional URL parameters for deep-linking or previewing specific states
+  const params = new URLSearchParams(window.location.search);
+  const paramRose = params.get('rose');
+  const initialCultivar: CultivarKey =
+    paramRose === 'krabat' || paramRose === 'christiana' || paramRose === 'enchantedPeace'
+      ? paramRose
+      : 'enchantedPeace';
+  const paramBg = params.get('bg');
+  const initialBg: BackgroundKey =
+    paramBg === 'darkroom' || paramBg === 'warmStudio' || paramBg === 'gray'
+      ? paramBg
+      : 'warmStudio';
+  const paramBloomRaw = params.get('bloom');
+  const parsedBloom = paramBloomRaw !== null ? Number(paramBloomRaw) : NaN;
+  const initialBloom = Number.isFinite(parsedBloom)
+    ? Math.max(0, Math.min(1, parsedBloom))
+    : CULTIVARS[initialCultivar].defaultBloom;
+  const paramView = params.get('view');
+  const initialPreset =
+    paramView && paramView in CAMERA_PRESETS ? CAMERA_PRESETS[paramView] : CAMERA_PRESETS.reset;
 
   // === Renderer ===
   const renderer = new THREE.WebGLRenderer({
@@ -141,10 +207,10 @@ function init(): void {
 
   // === Camera & OrbitControls ===
   const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.08, 60);
-  camera.position.copy(CAMERA_PRESETS.reset.position);
+  camera.position.copy(initialPreset.position);
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.copy(CAMERA_PRESETS.reset.target);
+  controls.target.copy(initialPreset.target);
   controls.enableDamping = true;
   controls.dampingFactor = 0.065;
   controls.enablePan = true;
@@ -190,14 +256,14 @@ function init(): void {
     };
   }
 
-  // Cancel preset transition if user interacts manually
   controls.addEventListener('start', () => {
     camTransition.active = false;
   });
 
   // === Lights ===
   const state = {
-    bloom: 0.56,
+    cultivar: initialCultivar as CultivarKey,
+    bloom: initialBloom,
     autoRotate: false,
     kelvin: 4900,
     keyIntensity: 3.35,
@@ -205,10 +271,9 @@ function init(): void {
     keyElevation: 50, // degrees
     ambientIntensity: 0.4,
     rimIntensity: 2.65,
-    background: 'warmStudio' as BackgroundKey,
+    background: initialBg as BackgroundKey,
   };
 
-  // Main key directional light (controlled by Kelvin, Intensity, Azimuth, Elevation)
   const keyLight = new THREE.DirectionalLight('#fff4e8', state.keyIntensity);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048);
@@ -223,19 +288,16 @@ function init(): void {
   keyLight.shadow.normalBias = 0.025;
   scene.add(keyLight);
 
-  // Subtle ambient + hemisphere fill light for velvety shadow detail
   const ambientLight = new THREE.AmbientLight('#f7eef0', state.ambientIntensity * 0.55);
   scene.add(ambientLight);
 
   const hemiLight = new THREE.HemisphereLight('#f2e8eb', '#2a181b', state.ambientIntensity * 0.9);
   scene.add(hemiLight);
 
-  // Rim / backlight to sculpt pointed star petal edges and bring out black-crimson velvet sheen
   const rimLight = new THREE.DirectionalLight('#ffe4e8', state.rimIntensity);
   rimLight.position.set(-4.2, 3.6, -4.6);
   scene.add(rimLight);
 
-  // Gentle rose bounce light from front-low so deep black-burgundy inner petals stay legible
   const fillLight = new THREE.DirectionalLight('#eedce2', 0.56);
   fillLight.position.set(-3.2, -0.6, 3.8);
   scene.add(fillLight);
@@ -259,6 +321,16 @@ function init(): void {
     rimLight.intensity = state.rimIntensity;
   }
 
+  function updateExposure(): void {
+    const theme = BACKGROUNDS[state.background];
+    if (!theme) return;
+    // Preserve highlight headroom on bright petals (white Christiana & yellow-coral Enchanted Peace)
+    const baseExp = theme.isLight ? 0.98 : 1.08;
+    const cultivarFactor =
+      state.cultivar === 'christiana' ? 0.92 : state.cultivar === 'enchantedPeace' ? 0.94 : 1.0;
+    renderer.toneMappingExposure = baseExp * cultivarFactor;
+  }
+
   function applyBackground(key: BackgroundKey): void {
     const theme = BACKGROUNDS[key];
     if (!theme) return;
@@ -270,36 +342,105 @@ function init(): void {
     scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
     scene.environmentIntensity = theme.envIntensity;
 
-    // Slightly modulate rim/fill on bright studio background so the crimson stays dramatic
     hemiLight.groundColor.set(theme.isLight ? '#8a7262' : '#2a181b');
-    renderer.toneMappingExposure = theme.isLight ? 0.98 : 1.08;
+    updateExposure();
 
     if (titleOverlay) {
       titleOverlay.classList.toggle('light-bg', theme.isLight);
     }
+    if (cultivarSwitcherEl) {
+      cultivarSwitcherEl.classList.toggle('light-bg', theme.isLight);
+    }
   }
+
+  // === Cultivar Rose Registry & Switching (Krabat + Christiana both preserved) ===
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const roseCache = new Map<CultivarKey, RoseAssembly>();
+  let activeRose: RoseAssembly | null = null;
+
+  function getOrBuildRose(key: CultivarKey): RoseAssembly {
+    let cached = roseCache.get(key);
+    if (!cached) {
+      cached = CULTIVARS[key].build(maxAniso, state.bloom);
+      roseCache.set(key, cached);
+    }
+    return cached;
+  }
+
+  let cultivarController: ReturnType<GUI['add']> | null = null;
+
+  function selectCultivar(key: CultivarKey, syncGui = true): void {
+    const meta = CULTIVARS[key];
+    if (!meta) return;
+
+    state.cultivar = key;
+
+    if (activeRose) {
+      scene.remove(activeRose.group);
+    }
+
+    const nextRose = getOrBuildRose(key);
+    if (Math.abs(nextRose.getBloom() - state.bloom) > 1e-4) {
+      nextRose.setBloom(state.bloom);
+    }
+    scene.add(nextRose.group);
+    activeRose = nextRose;
+
+    if (titleEnEl) titleEnEl.textContent = meta.titleEn;
+    if (titleJpEl) titleJpEl.textContent = meta.titleJp;
+    document.title = meta.docTitle;
+
+    cultivarButtons.forEach((btn) => {
+      const isMatch = btn.dataset.cultivar === key;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+    });
+
+    updateExposure();
+
+    if (syncGui && cultivarController) {
+      cultivarController.updateDisplay();
+    }
+  }
+
+  cultivarButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.cultivar as CultivarKey | undefined;
+      if (key && key in CULTIVARS) {
+        selectCultivar(key, true);
+      }
+    });
+  });
 
   updateKeyLight();
   updateAmbientAndRim();
   applyBackground(state.background);
-
-  // === Build Procedural Crimson Rose ===
-  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const rose = buildCrimsonRose(maxAniso, state.bloom);
-  scene.add(rose.group);
+  selectCultivar(state.cultivar, false);
 
   // === lil-gui Control Panel (top-right, collapsible) ===
   const gui = new GUI({ title: '鑑賞コントロール' });
 
-  // 6. Bloom slider placed prominently near top
-  gui
+  // Cultivar selector right at the top of the panel
+  cultivarController = gui
+    .add(state, 'cultivar', {
+      エンチャンテッドピース: 'enchantedPeace',
+      クリスティアーナ: 'christiana',
+      クラバート: 'krabat',
+    })
+    .name('品種')
+    .onChange((val: CultivarKey) => {
+      selectCultivar(val, false);
+    });
+
+  // Bloom slider placed prominently near top
+  const bloomController = gui
     .add(state, 'bloom', 0, 1, 0.01)
     .name('開き具合 (つぼみ〜満開)')
     .onChange((val: number) => {
-      rose.setBloom(val);
+      activeRose?.setBloom(val);
     });
 
-  // 1. Camera presets & auto-rotate
+  // Camera presets & auto-rotate
   const camFolder = gui.addFolder('カメラ');
   const camActions = {
     front: () => goToPreset('front'),
@@ -320,7 +461,7 @@ function init(): void {
       controls.autoRotate = v;
     });
 
-  // 2 & 3. Main light controls
+  // Main light controls
   const lightFolder = gui.addFolder('メインライト');
   lightFolder
     .add(state, 'kelvin', 2200, 8000, 50)
@@ -339,7 +480,7 @@ function init(): void {
     .name('仰角 (°)')
     .onChange(updateKeyLight);
 
-  // 4. Ambient & rim light
+  // Ambient & rim light
   const fillFolder = gui.addFolder('環境光・リムライト');
   fillFolder
     .add(state, 'ambientIntensity', 0, 2.0, 0.02)
@@ -350,9 +491,9 @@ function init(): void {
     .name('リムライト 強度')
     .onChange(updateAmbientAndRim);
 
-  // 5. Background switcher
+  // Background switcher
   const bgFolder = gui.addFolder('背景');
-  bgFolder
+  const bgController = bgFolder
     .add(state, 'background', {
       暗室: 'darkroom',
       暖色スタジオ: 'warmStudio',
@@ -362,6 +503,38 @@ function init(): void {
     .onChange((key: BackgroundKey) => {
       applyBackground(key);
     });
+
+  // Expose lightweight viewer controls for interactive verification
+  (window as unknown as Record<string, unknown>).__roseViewer = {
+    setState: (opts: {
+      cultivar?: CultivarKey;
+      bloom?: number;
+      background?: BackgroundKey;
+      view?: keyof typeof CAMERA_PRESETS;
+    }) => {
+      if (opts.background && opts.background in BACKGROUNDS) {
+        state.background = opts.background;
+        applyBackground(opts.background);
+        bgController.updateDisplay();
+      }
+      if (typeof opts.bloom === 'number') {
+        state.bloom = Math.max(0, Math.min(1, opts.bloom));
+        activeRose?.setBloom(state.bloom);
+        bloomController.updateDisplay();
+      }
+      if (opts.cultivar && opts.cultivar in CULTIVARS) {
+        selectCultivar(opts.cultivar, true);
+      }
+      if (opts.view && opts.view in CAMERA_PRESETS) {
+        const preset = CAMERA_PRESETS[opts.view];
+        camTransition.active = false;
+        camera.position.copy(preset.position);
+        controls.target.copy(preset.target);
+        controls.update();
+      }
+      renderer.render(scene, camera);
+    },
+  };
 
   // === Resize Handler ===
   function onResize(): void {
@@ -382,11 +555,11 @@ function init(): void {
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
 
-    // Gentle living micro-sway (barely perceptible, adds botanical grace)
-    rose.group.rotation.z = Math.sin(elapsed * 0.42) * 0.008;
-    rose.group.rotation.x = Math.cos(elapsed * 0.31) * 0.005;
+    if (activeRose) {
+      activeRose.group.rotation.z = Math.sin(elapsed * 0.42) * 0.008;
+      activeRose.group.rotation.x = Math.cos(elapsed * 0.31) * 0.005;
+    }
 
-    // Smooth camera preset easing (cubic ease-in-out)
     if (camTransition.active) {
       camTransition.elapsed += dt;
       const rawT = Math.min(1, camTransition.elapsed / camTransition.duration);
@@ -410,7 +583,8 @@ function init(): void {
     window.removeEventListener('resize', onResize);
     gui.destroy();
     controls.dispose();
-    rose.dispose();
+    roseCache.forEach((rose) => rose.dispose());
+    roseCache.clear();
     if (currentBgTexture) currentBgTexture.dispose();
     envRT.dispose();
     pmrem.dispose();

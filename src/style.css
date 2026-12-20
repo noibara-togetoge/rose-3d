@@ -48,12 +48,12 @@ body {
   pointer-events: none;
   user-select: none;
   transition: color 0.35s ease;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65), 0 1px 3px rgba(0, 0, 0, 0.55);
 }
 
 .title-overlay.light-bg {
   color: rgba(42, 28, 28, 0.88);
-  text-shadow: none;
+  text-shadow: 0 1px 8px rgba(244, 236, 226, 0.8);
 }
 
 .title-en {
@@ -90,6 +90,98 @@ body {
 
 .title-overlay.light-bg .title-hint {
   color: rgba(58, 38, 38, 0.64);
+}
+
+/* Top-left floating cultivar selector */
+.cultivar-switcher {
+  position: fixed;
+  top: 18px;
+  left: 22px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(20, 18, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.cultivar-switcher.light-bg {
+  background: rgba(252, 247, 242, 0.78);
+  border-color: rgba(88, 62, 54, 0.16);
+  box-shadow: 0 8px 24px rgba(68, 46, 36, 0.12);
+}
+
+.cultivar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(242, 236, 234, 0.72);
+  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI',
+    'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.cultivar-btn:hover {
+  color: rgba(255, 250, 248, 0.96);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cultivar-btn.active {
+  color: rgba(255, 250, 248, 0.98);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+.cultivar-switcher.light-bg .cultivar-btn {
+  color: rgba(62, 42, 40, 0.72);
+}
+
+.cultivar-switcher.light-bg .cultivar-btn:hover {
+  color: rgba(42, 24, 24, 0.95);
+  background: rgba(88, 56, 48, 0.07);
+}
+
+.cultivar-switcher.light-bg .cultivar-btn.active {
+  color: rgba(38, 22, 24, 0.96);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(110, 74, 68, 0.22);
+  box-shadow: 0 2px 10px rgba(72, 46, 40, 0.12);
+}
+
+.cultivar-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.dot-enchanted-peace {
+  background: radial-gradient(circle at 38% 38%, #fae068 0%, #f8b878 52%, #eb4a7e 100%);
+}
+
+.dot-christiana {
+  background: radial-gradient(circle at 38% 38%, #f3a6bc 0%, #f9dce4 58%, #ffffff 100%);
+}
+
+.dot-krabat {
+  background: radial-gradient(circle at 38% 38%, #a61428 0%, #4d050e 65%, #1d0206 100%);
 }
 
 /* lil-gui refined dark glass theme */
@@ -165,8 +257,21 @@ body {
   }
 
   .lil-gui.root {
-    top: 12px !important;
+    top: 64px !important;
     right: 12px !important;
     --width: 248px;
+  }
+
+  .cultivar-switcher {
+    top: 12px;
+    left: 12px;
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
+    border-radius: 16px;
+  }
+
+  .cultivar-btn {
+    padding: 5px 10px;
+    font-size: 11px;
   }
 }
