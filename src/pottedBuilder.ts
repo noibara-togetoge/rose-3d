@@ -16,6 +16,7 @@ import { createSakuyaPottedKit } from './sakuyaBuilder';
 import { createCelestialPottedKit } from './celestialBuilder';
 import { createLilienthalPottedKit } from './lilienthalBuilder';
 import { createPierreDeRonsardPottedKit } from './pierreDeRonsardBuilder';
+import { createNoibaraPottedKit } from './noibaraBuilder';
 import type { RoseAssembly } from './roseBuilder';
 
 export type PottedCultivarKey =
@@ -26,7 +27,8 @@ export type PottedCultivarKey =
   | 'sakuya'
   | 'celestial'
   | 'lilienthal'
-  | 'pierreDeRonsard';
+  | 'pierreDeRonsard'
+  | 'noibara';
 
 export interface PottedRoseAssembly extends RoseAssembly {
   /** World-space focus point of a hero bloom/cluster for the closeup camera preset. */
@@ -83,7 +85,7 @@ interface CompoundLeafPlacement {
   pitch: number;
   roll: number;
   scale: number;
-  leaflets: 3 | 5;
+  leaflets: 3 | 5 | 7;
   variantSeed: number;
 }
 
@@ -386,7 +388,7 @@ function populateShootNodes(
   startDist: number,
   endMargin: number,
   leafScale: number,
-  maxLeaflets: 3 | 5,
+  maxLeaflets: 3 | 5 | 7,
   rng: () => number,
   leaves: CompoundLeafPlacement[],
   thorns: ThornPlacement[],
@@ -427,7 +429,11 @@ function populateShootNodes(
     outDir.normalize();
 
     const isUpper = t > 0.72;
-    const leaflets: 3 | 5 = isUpper ? 3 : maxLeaflets;
+    const leaflets: 3 | 5 | 7 = isUpper
+      ? maxLeaflets === 7
+        ? 5
+        : 3
+      : maxLeaflets;
     const sizeMod = lerp(1.08, 0.8, t) * (0.9 + rng() * 0.22);
 
     leaves.push({
@@ -2478,6 +2484,389 @@ function generatePierreDeRonsardObeliskArchitecture(): GeneratedPlantArchitectur
 }
 
 /**
+ * Adds a true Rosa multiflora pyramidal panicle (円錐花序) at the tip of a flowering lateral:
+ * a multi-tiered conical spray of 11..15 tiny single white flowers & pointed ovoid buds
+ * fanning out on delicate branching pedicels above 5- and 7-leaflet meadow-green foliage!
+ */
+function addPanicleInflorescence(
+  shootCurve: THREE.CatmullRomCurve3,
+  shootTipRadius: number,
+  bloomCount: number,
+  baseFlowerScale: number,
+  shootColor: THREE.Color,
+  pedicelColor: THREE.Color,
+  rng: () => number,
+  tubes: TubeSpec[],
+  flowers: FlowerPlacement[],
+  leaves: CompoundLeafPlacement[],
+  leafScale: number,
+  isHeroPanicle = false
+): void {
+  const tipPos = shootCurve.getPoint(1);
+  const tipTan = shootCurve.getTangent(1).normalize();
+
+  const outward = new THREE.Vector3(tipPos.x, 0, tipPos.z);
+  const radialDist = outward.length();
+  if (radialDist > 0.08) outward.divideScalar(radialDist);
+  else outward.set(0, 0, 1);
+
+  const axisDir = tipTan
+    .clone()
+    .addScaledVector(outward, 0.28)
+    .add(new THREE.Vector3(0, 0.55, 0))
+    .normalize();
+
+  const panicleHeight = lerp(0.58, 0.92, clamp01((bloomCount - 8) / 8));
+  const apexPt = tipPos.clone().addScaledVector(axisDir, panicleHeight);
+  const midAxisPt = tipPos
+    .clone()
+    .addScaledVector(axisDir, panicleHeight * 0.52)
+    .addScaledVector(outward, 0.06);
+  const axisCurve = new THREE.CatmullRomCurve3([tipPos.clone(), midAxisPt, apexPt]);
+
+  tubes.push({
+    curve: axisCurve,
+    rStart: shootTipRadius * 0.9,
+    rEnd: shootTipRadius * 0.45,
+    tubularSegs: 8,
+    radialSegs: 6,
+    colorStart: shootColor,
+    colorEnd: pedicelColor,
+  });
+
+  const collarOut = outward.clone();
+  if (collarOut.lengthSq() > 1e-4) collarOut.normalize();
+  leaves.push({
+    pos: tipPos.clone(),
+    outDir: collarOut,
+    pitch: -0.34,
+    roll: (rng() - 0.5) * 0.24,
+    scale: leafScale * 0.82,
+    leaflets: 5,
+    variantSeed: Math.floor(rng() * 10000),
+  });
+
+  const apexFaceDir = axisDir.clone().addScaledVector(outward, 0.32).normalize();
+  flowers.push({
+    pos: apexPt.clone(),
+    dir: apexFaceDir,
+    scale: baseFlowerScale * (1.02 + rng() * 0.06),
+    stage: 3,
+    spin: rng() * Math.PI * 2,
+    isHero: isHeroPanicle,
+  });
+
+  const upRef = Math.abs(axisDir.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  const basisX = new THREE.Vector3().crossVectors(axisDir, upRef).normalize();
+  const basisZ = new THREE.Vector3().crossVectors(axisDir, basisX).normalize();
+
+  const sideTotal = Math.max(1, bloomCount - 1);
+  const goldenStep = 2.39996;
+  const phase0 = rng() * Math.PI * 2;
+
+  for (let i = 0; i < sideTotal; i++) {
+    const frac = (i + 0.35) / sideTotal;
+    const attachT = clamp01(lerp(0.08, 0.88, frac) + (rng() - 0.5) * 0.06);
+    const startPt = axisCurve.getPoint(attachT);
+
+    const az = phase0 + i * goldenStep + (rng() - 0.5) * 0.24;
+    const radDir = basisX
+      .clone()
+      .multiplyScalar(Math.cos(az))
+      .addScaledVector(basisZ, Math.sin(az))
+      .normalize();
+
+    const coneRadius = lerp(0.56, 0.22, Math.pow(frac, 0.85)) * (0.88 + rng() * 0.24);
+    const rise = lerp(0.22, 0.14, frac) + (rng() - 0.5) * 0.07;
+
+    const endPt = startPt
+      .clone()
+      .addScaledVector(radDir, coneRadius)
+      .addScaledVector(axisDir, rise);
+
+    const midPt = startPt
+      .clone()
+      .lerp(endPt, 0.52)
+      .addScaledVector(radDir, coneRadius * 0.14)
+      .add(new THREE.Vector3(0, -0.03, 0));
+
+    const pedCurve = new THREE.CatmullRomCurve3([startPt, midPt, endPt]);
+    tubes.push({
+      curve: pedCurve,
+      rStart: shootTipRadius * 0.62,
+      rEnd: shootTipRadius * 0.4,
+      tubularSegs: 6,
+      radialSegs: 5,
+      colorStart: shootColor,
+      colorEnd: pedicelColor,
+    });
+
+    const fDir = radDir
+      .clone()
+      .multiplyScalar(0.54)
+      .addScaledVector(axisDir, 0.68)
+      .addScaledVector(outward, 0.26);
+    fDir.y = Math.max(0.18, fDir.y);
+    fDir.normalize();
+
+    const roll = rng();
+    const stage: 0 | 1 | 2 | 3 =
+      roll < 0.18 ? 0 : roll < 0.38 ? 1 : roll < 0.72 ? 2 : 3;
+    const scaleFactor = stage === 0 ? 0.84 : stage === 1 ? 0.92 : 0.96 + rng() * 0.1;
+
+    flowers.push({
+      pos: endPt,
+      dir: fDir,
+      scale: baseFlowerScale * scaleFactor,
+      stage,
+      spin: rng() * Math.PI * 2,
+    });
+  }
+}
+
+/**
+ * 9. ノイバラ (Rosa multiflora / 野茨)
+ *    Sp (野生原種 · つる性シュラブ / ランブラー) · 自然樹形（弓なり枝垂れ）· 10号角深鉢
+ */
+function generateNoibaraArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(510009);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+
+  const woodyCol = new THREE.Color('#bc9e80');
+  const caneGreenCol = new THREE.Color('#dcecc0');
+  const shootGreenCol = new THREE.Color('#eefcd2');
+  const pedicelCol = new THREE.Color('#eaf4c8');
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.32, 0);
+  const leafScale = 1.0;
+  const flowerScale = 0.155;
+  const thornScale = 0.72;
+
+  const archingCanes = [
+    { az: 0.42, reach: 3.1, peakH: 8.6, tipDrop: 0.85, rBase: 0.082, hero: true, laterals: [0.46, 0.72, 0.96] },
+    { az: 3.56, reach: 3.3, peakH: 8.1, tipDrop: 1.0, rBase: 0.08, hero: false, laterals: [0.44, 0.7, 0.96] },
+    { az: 0.05, reach: 5.1, peakH: 6.8, tipDrop: 1.65, rBase: 0.076, hero: false, laterals: [0.38, 0.64, 0.94] },
+    { az: 1.1, reach: 4.8, peakH: 6.4, tipDrop: 1.55, rBase: 0.072, hero: false, laterals: [0.4, 0.68, 0.95] },
+    { az: 2.15, reach: 5.3, peakH: 7.0, tipDrop: 1.75, rBase: 0.078, hero: false, laterals: [0.36, 0.62, 0.94] },
+    { az: 3.18, reach: 4.7, peakH: 6.2, tipDrop: 1.5, rBase: 0.072, hero: false, laterals: [0.42, 0.69, 0.95] },
+    { az: 4.25, reach: 5.2, peakH: 6.9, tipDrop: 1.7, rBase: 0.076, hero: false, laterals: [0.38, 0.65, 0.94] },
+    { az: 5.32, reach: 4.6, peakH: 6.1, tipDrop: 1.45, rBase: 0.07, hero: false, laterals: [0.42, 0.7, 0.95] },
+  ];
+
+  archingCanes.forEach((cane, cIdx) => {
+    const dx = Math.cos(cane.az);
+    const dz = Math.sin(cane.az);
+    const perpX = -dz;
+    const perpZ = dx;
+    const sway = (cIdx % 2 === 0 ? 1 : -1) * (0.28 + rng() * 0.24);
+
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.12, -0.04, dz * 0.12));
+    const p1 = p0.clone().add(
+      new THREE.Vector3(
+        dx * cane.reach * 0.26 + perpX * sway * 0.45,
+        cane.peakH * 0.54,
+        dz * cane.reach * 0.26 + perpZ * sway * 0.45
+      )
+    );
+    const p2 = p0.clone().add(
+      new THREE.Vector3(
+        dx * cane.reach * 0.64 - perpX * sway * 0.2,
+        cane.peakH * 0.96,
+        dz * cane.reach * 0.64 - perpZ * sway * 0.2
+      )
+    );
+    const p3 = p0.clone().add(
+      new THREE.Vector3(
+        dx * cane.reach * 0.92 + perpX * sway * 0.3,
+        cane.peakH - cane.tipDrop * 0.45,
+        dz * cane.reach * 0.92 + perpZ * sway * 0.3
+      )
+    );
+    const p4 = p0.clone().add(
+      new THREE.Vector3(
+        dx * cane.reach * 1.08,
+        cane.peakH - cane.tipDrop,
+        dz * cane.reach * 1.08
+      )
+    );
+
+    const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3, p4]);
+    const rTop = 0.026;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: cane.rBase,
+      rEnd: rTop,
+      tubularSegs: 26,
+      radialSegs: 8,
+      colorStart: woodyCol,
+      colorEnd: caneGreenCol,
+    });
+
+    populateShootNodes(
+      caneCurve,
+      cane.rBase,
+      rTop,
+      0.56,
+      0.48,
+      0.24,
+      leafScale,
+      7,
+      rng,
+      leaves,
+      thorns,
+      0.58,
+      cIdx * 1.65,
+      0.52,
+      thornScale
+    );
+
+    cane.laterals.forEach((lf, lIdx) => {
+      const origin = caneCurve.getPoint(lf);
+      const isTip = lIdx === cane.laterals.length - 1;
+
+      if (isTip) {
+        addPanicleInflorescence(
+          caneCurve,
+          rTop,
+          12 + Math.floor(rng() * 4),
+          flowerScale,
+          shootGreenCol,
+          pedicelCol,
+          rng,
+          tubes,
+          flowers,
+          leaves,
+          leafScale * 0.9,
+          false
+        );
+        return;
+      }
+
+      const sideBias = (lIdx % 2 === 0 ? 1 : -1) * (0.45 + rng() * 0.35);
+      const outDir = new THREE.Vector3(
+        dx + perpX * sideBias,
+        0,
+        dz + perpZ * sideBias
+      ).normalize();
+      const sLen = 1.15 + rng() * 0.52;
+
+      const s1 = origin
+        .clone()
+        .addScaledVector(outDir, sLen * 0.45)
+        .add(new THREE.Vector3(0, sLen * 0.62, 0));
+      const s2 = origin
+        .clone()
+        .addScaledVector(outDir, sLen * 0.88)
+        .add(new THREE.Vector3(0, sLen * 0.96, 0));
+
+      const latCurve = new THREE.CatmullRomCurve3([origin, s1, s2]);
+      tubes.push({
+        curve: latCurve,
+        rStart: 0.036,
+        rEnd: 0.022,
+        tubularSegs: 10,
+        radialSegs: 6,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+
+      populateShootNodes(
+        latCurve,
+        0.036,
+        0.022,
+        0.4,
+        0.18,
+        0.16,
+        leafScale * 0.92,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.35,
+        cIdx * 3.7 + lIdx * 2.1,
+        0.54,
+        thornScale
+      );
+
+      const isHero = cane.hero && lIdx === 1;
+      addPanicleInflorescence(
+        latCurve,
+        0.022,
+        isHero ? 15 : 11 + Math.floor(rng() * 4),
+        flowerScale,
+        shootGreenCol,
+        pedicelCol,
+        rng,
+        tubes,
+        flowers,
+        leaves,
+        leafScale * 0.88,
+        isHero
+      );
+    });
+
+    for (let v = 0; v < 2; v++) {
+      const fT = v === 0 ? 0.2 : 0.36;
+      const lowPt = caneCurve.getPoint(fT);
+      const vegAz = cane.az + (v === 0 ? -0.78 : 0.84) * (cIdx % 2 === 0 ? 1 : -1);
+      const vx = Math.cos(vegAz);
+      const vz = Math.sin(vegAz);
+      const vLen = v === 0 ? 1.85 : 1.55;
+      const vegCurve = new THREE.CatmullRomCurve3([
+        lowPt,
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.54, vLen * 0.5, vz * vLen * 0.54)),
+        lowPt.clone().add(new THREE.Vector3(vx * vLen, vLen * 0.72, vz * vLen)),
+      ]);
+      tubes.push({
+        curve: vegCurve,
+        rStart: 0.034,
+        rEnd: 0.016,
+        tubularSegs: 9,
+        radialSegs: 6,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+      populateShootNodes(
+        vegCurve,
+        0.034,
+        0.016,
+        0.44,
+        0.16,
+        0.08,
+        leafScale * 0.96,
+        7,
+        rng,
+        leaves,
+        thorns,
+        0.28,
+        cIdx * 2.9 + v * 3.4,
+        0.48,
+        thornScale
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties: [],
+    potSize: 'tenGo',
+    crownScale: 0.94,
+    rachisRadiusScale: 0.86,
+    usesObelisk: false,
+    totalHeight: 13.4,
+    leafBaseLen: 0.56,
+    leafBaseWidth: 0.31,
+  };
+}
+
+/**
  * Light iterative anti-overlap separation between nearby flower heads so cluster
  * blooms nestle naturally cheek-to-cheek without petals intersecting.
  */
@@ -2532,6 +2921,14 @@ function computeStageBlooms(
       clamp01(Math.pow(b, 0.72) * 1.12),
     ];
   }
+  if (cultivarKey === 'noibara') {
+    return [
+      clamp01(b * 0.2),
+      clamp01(b * 0.62),
+      clamp01(Math.pow(b, 0.68) * 1.04),
+      clamp01(Math.pow(b, 0.48) * 1.12),
+    ];
+  }
   return [
     clamp01(b * 0.42),
     clamp01(b * 0.72),
@@ -2558,6 +2955,8 @@ function createCultivarKit(key: PottedCultivarKey, maxAnisotropy: number): Culti
       return createLilienthalPottedKit(maxAnisotropy);
     case 'pierreDeRonsard':
       return createPierreDeRonsardPottedKit(maxAnisotropy);
+    case 'noibara':
+      return createNoibaraPottedKit(maxAnisotropy);
   }
 }
 
@@ -2579,6 +2978,8 @@ function generateArchitecture(key: PottedCultivarKey): GeneratedPlantArchitectur
       return generateLilienthalObeliskArchitecture();
     case 'pierreDeRonsard':
       return generatePierreDeRonsardObeliskArchitecture();
+    case 'noibara':
+      return generateNoibaraArchitecture();
   }
 }
 
@@ -2737,7 +3138,8 @@ export function buildPottedRose(
   const isWarmYellowGreenFoliage =
     cultivarKey === 'christiana' ||
     cultivarKey === 'pierreDeRonsard' ||
-    cultivarKey === 'celestial';
+    cultivarKey === 'celestial' ||
+    cultivarKey === 'noibara';
   const lowerCanopyTint = new THREE.Color(
     isDeepCrimsonFoliage ? '#bac8b0' : isWarmYellowGreenFoliage ? '#ccd4b2' : '#c8d6bc'
   );
@@ -2786,7 +3188,8 @@ export function buildPottedRose(
 
     leafRootMat.compose(cl.pos, qRoot, new THREE.Vector3(cl.scale, cl.scale, cl.scale));
 
-    const rachisLen = (cl.leaflets === 5 ? 0.82 : 0.48) * (arch.leafBaseLen / 0.84);
+    const rachisLen =
+      (cl.leaflets === 7 ? 1.18 : cl.leaflets === 5 ? 0.82 : 0.48) * (arch.leafBaseLen / 0.84);
     localMat.compose(
       new THREE.Vector3(0, 0, 0),
       new THREE.Quaternion(),
@@ -2796,19 +3199,29 @@ export function buildPottedRose(
 
     const rScale = arch.leafBaseLen / 0.84;
     const specs: { z: number; yaw: number; pitch: number; sx: number; sy: number; sz: number }[] =
-      cl.leaflets === 5
+      cl.leaflets === 7
         ? [
-            { z: 0.78 * rScale, yaw: 0.0, pitch: 0.12, sx: 1.0, sy: 1.0, sz: 1.05 },
-            { z: 0.52 * rScale, yaw: 1.12, pitch: 0.16, sx: 0.84, sy: 0.84, sz: 0.86 },
-            { z: 0.52 * rScale, yaw: -1.12, pitch: 0.16, sx: 0.84, sy: 0.84, sz: 0.86 },
-            { z: 0.26 * rScale, yaw: 1.32, pitch: 0.2, sx: 0.68, sy: 0.68, sz: 0.7 },
-            { z: 0.26 * rScale, yaw: -1.32, pitch: 0.2, sx: 0.68, sy: 0.68, sz: 0.7 },
+            { z: 1.14 * rScale, yaw: 0.0, pitch: 0.14, sx: 1.0, sy: 1.0, sz: 1.06 },
+            { z: 0.84 * rScale, yaw: 1.08, pitch: 0.16, sx: 0.88, sy: 0.88, sz: 0.9 },
+            { z: 0.84 * rScale, yaw: -1.08, pitch: 0.16, sx: 0.88, sy: 0.88, sz: 0.9 },
+            { z: 0.54 * rScale, yaw: 1.22, pitch: 0.19, sx: 0.8, sy: 0.8, sz: 0.82 },
+            { z: 0.54 * rScale, yaw: -1.22, pitch: 0.19, sx: 0.8, sy: 0.8, sz: 0.82 },
+            { z: 0.25 * rScale, yaw: 1.34, pitch: 0.22, sx: 0.66, sy: 0.66, sz: 0.68 },
+            { z: 0.25 * rScale, yaw: -1.34, pitch: 0.22, sx: 0.66, sy: 0.66, sz: 0.68 },
           ]
-        : [
-            { z: 0.46 * rScale, yaw: 0.0, pitch: 0.12, sx: 0.9, sy: 0.9, sz: 0.94 },
-            { z: 0.23 * rScale, yaw: 1.18, pitch: 0.18, sx: 0.72, sy: 0.72, sz: 0.74 },
-            { z: 0.23 * rScale, yaw: -1.18, pitch: 0.18, sx: 0.72, sy: 0.72, sz: 0.74 },
-          ];
+        : cl.leaflets === 5
+          ? [
+              { z: 0.78 * rScale, yaw: 0.0, pitch: 0.12, sx: 1.0, sy: 1.0, sz: 1.05 },
+              { z: 0.52 * rScale, yaw: 1.12, pitch: 0.16, sx: 0.84, sy: 0.84, sz: 0.86 },
+              { z: 0.52 * rScale, yaw: -1.12, pitch: 0.16, sx: 0.84, sy: 0.84, sz: 0.86 },
+              { z: 0.26 * rScale, yaw: 1.32, pitch: 0.2, sx: 0.68, sy: 0.68, sz: 0.7 },
+              { z: 0.26 * rScale, yaw: -1.32, pitch: 0.2, sx: 0.68, sy: 0.68, sz: 0.7 },
+            ]
+          : [
+              { z: 0.46 * rScale, yaw: 0.0, pitch: 0.12, sx: 0.9, sy: 0.9, sz: 0.94 },
+              { z: 0.23 * rScale, yaw: 1.18, pitch: 0.18, sx: 0.72, sy: 0.72, sz: 0.74 },
+              { z: 0.23 * rScale, yaw: -1.18, pitch: 0.18, sx: 0.72, sy: 0.72, sz: 0.74 },
+            ];
 
     const heightFrac = clamp01((cl.pos.y - minLeafY) / leafSpanY);
     const leafHash = (((cl.variantSeed * 2654435761) >>> 0) % 1000) / 1000;

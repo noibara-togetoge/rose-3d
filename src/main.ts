@@ -11,6 +11,7 @@ import { buildSakuyaRose } from './sakuyaBuilder';
 import { buildCelestialRose } from './celestialBuilder';
 import { buildLilienthalRose } from './lilienthalBuilder';
 import { buildPierreDeRonsardRose } from './pierreDeRonsardBuilder';
+import { buildNoibaraRose } from './noibaraBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
@@ -24,7 +25,8 @@ type CultivarKey =
   | 'sakuya'
   | 'celestial'
   | 'lilienthal'
-  | 'pierreDeRonsard';
+  | 'pierreDeRonsard'
+  | 'noibara';
 type DisplayMode = 'cut' | 'potted';
 type CameraPresetKey = 'front' | 'threeQuarter' | 'top' | 'closeup' | 'reset';
 
@@ -119,6 +121,16 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     defaultBloom: 0.62,
     potSize: 'tenGo',
     buildCut: buildPierreDeRonsardRose,
+  },
+  noibara: {
+    key: 'noibara',
+    titleEn: 'Rosa multiflora',
+    titleJp: '日本原種（ノイバラ）— 純白の極小輪一重咲き · 円錐花序',
+    pottedTitleJp: '日本原種（ノイバラ）— Sp（つる性シュラブ）· 自然樹形（弓なり枝垂れ）· 極小輪一重円錐花序 · 10号角深鉢',
+    docTitle: 'Rosa multiflora — ノイバラ（野茨）3D',
+    defaultBloom: 0.72,
+    potSize: 'tenGo',
+    buildCut: buildNoibaraRose,
   },
 };
 
@@ -323,7 +335,8 @@ function init(): void {
     paramRose === 'sakuya' ||
     paramRose === 'celestial' ||
     paramRose === 'lilienthal' ||
-    paramRose === 'pierreDeRonsard'
+    paramRose === 'pierreDeRonsard' ||
+    paramRose === 'noibara'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');
@@ -511,17 +524,19 @@ function init(): void {
     if (!theme) return;
     const baseExp = theme.isLight ? 0.98 : 1.08;
     const cultivarFactor =
-      state.cultivar === 'christiana' || state.cultivar === 'pierreDeRonsard'
-        ? 0.92
-        : state.cultivar === 'celestial'
-          ? 0.93
-          : state.cultivar === 'enchantedPeace' ||
-              state.cultivar === 'sakuya' ||
-              state.cultivar === 'lilienthal'
-            ? 0.94
-            : state.cultivar === 'apricotChiffon'
-              ? 0.95
-              : 1.0;
+      state.cultivar === 'noibara'
+        ? 0.9
+        : state.cultivar === 'christiana' || state.cultivar === 'pierreDeRonsard'
+          ? 0.92
+          : state.cultivar === 'celestial'
+            ? 0.93
+            : state.cultivar === 'enchantedPeace' ||
+                state.cultivar === 'sakuya' ||
+                state.cultivar === 'lilienthal'
+              ? 0.94
+              : state.cultivar === 'apricotChiffon'
+                ? 0.95
+                : 1.0;
     renderer.toneMappingExposure = baseExp * cultivarFactor;
   }
 
@@ -593,10 +608,15 @@ function init(): void {
             .clone()
             .addScaledVector(rad, 2.25)
             .add(new THREE.Vector3(0.38, 0.92, 0.55))
-        : focus
-            .clone()
-            .addScaledVector(rad, 3.85)
-            .add(new THREE.Vector3(0.65, 1.45, 0.95));
+        : state.cultivar === 'noibara'
+          ? focus
+              .clone()
+              .addScaledVector(rad, 2.55)
+              .add(new THREE.Vector3(0.42, 0.98, 0.62))
+          : focus
+              .clone()
+              .addScaledVector(rad, 3.85)
+              .add(new THREE.Vector3(0.65, 1.45, 0.95));
       return { position: pos, target: focus };
     }
     return isSixGo ? POTTED_CAMERA_PRESETS_6GO[presetKey] : POTTED_CAMERA_PRESETS[presetKey];
@@ -783,6 +803,7 @@ function init(): void {
       'ザ セレスティアル': 'celestial',
       リリエンタール: 'lilienthal',
       ピエールドゥロンサール: 'pierreDeRonsard',
+      ノイバラ: 'noibara',
     })
     .name('品種')
     .onChange((val: CultivarKey) => {

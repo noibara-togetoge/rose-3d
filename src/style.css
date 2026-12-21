@@ -278,6 +278,10 @@ body {
   background: radial-gradient(circle at 38% 38%, #d64f78 0%, #f0a4bc 48%, #fbf5ea 100%);
 }
 
+.dot-noibara {
+  background: radial-gradient(circle at 50% 50%, #f4b818 0%, #f7d65c 30%, #ffffff 48%, #efeae0 100%);
+}
+
 /* lil-gui refined dark glass theme */
 .lil-gui.root {
   position: fixed !important;
