@@ -787,21 +787,22 @@ function createKrabatMaterials(maxAnisotropy: number): KrabatMaterials {
   });
   materials.push(petalMaterialBase);
 
-  // Natural matte-satin olive-moss green serrated foliage
+  // Natural matte-satin deep olive-forest green serrated foliage matching dark-crimson Krabat
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e8f0e2'),
+    color: new THREE.Color('#dfe8d4'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.016,
+    bumpScale: 0.018,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.05,
-    clearcoatRoughness: 0.65,
-    reflectivity: 0.22,
-    sheen: 0.14,
-    sheenColor: new THREE.Color('#426438'),
-    sheenRoughness: 0.7,
+    clearcoat: 0.0,
+    specularIntensity: 0.18,
+    specularColor: new THREE.Color('#cdd8bc'),
+    reflectivity: 0.16,
+    sheen: 0.18,
+    sheenColor: new THREE.Color('#4f7438'),
+    sheenRoughness: 0.8,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);

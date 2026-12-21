@@ -346,23 +346,24 @@ export function createEnchantedPeaceLeafTextures(anisotropy = 8): ProceduralText
       const totalVein = clamp01(midrib * 0.95 + lateralVein * 0.72);
 
       const marginProximity = clamp01((absDu - 0.32) / 0.18);
-      const baseGrad = lerp(0.84, 1.06, clamp01(v * 0.75 + 0.18));
-      let r = (22 + nLo * 9 + nMid * 5) * baseGrad;
-      let g = (52 + nLo * 16 + nMid * 7) * baseGrad;
-      let b = (22 + nLo * 7 + nMid * 4) * baseGrad;
+      const baseGrad = lerp(0.85, 1.08, clamp01(v * 0.76 + 0.16));
+      const sunMottle = clamp01(nLo * 0.66 + v * 0.32 - 0.16);
+      let r = (36 + nLo * 12 + nMid * 5 + sunMottle * 7) * baseGrad;
+      let g = (64 + nLo * 17 + nMid * 7 + sunMottle * 8) * baseGrad;
+      let b = (22 + nLo * 6 + nMid * 3 + sunMottle * 1) * baseGrad;
 
-      r = lerp(r, 68, totalVein * 0.52);
-      g = lerp(g, 90, totalVein * 0.48);
-      b = lerp(b, 38, totalVein * 0.4);
+      r = lerp(r, 90, totalVein * 0.5);
+      g = lerp(g, 118, totalVein * 0.46);
+      b = lerp(b, 46, totalVein * 0.38);
 
       const bronzeEdge = Math.pow(marginProximity, 1.8) * (0.55 + 0.45 * nMid);
-      r = lerp(r, 94, bronzeEdge * 0.48);
-      g = lerp(g, 38, bronzeEdge * 0.34);
-      b = lerp(b, 32, bronzeEdge * 0.28);
+      r = lerp(r, 112, bronzeEdge * 0.34);
+      g = lerp(g, 64, bronzeEdge * 0.26);
+      b = lerp(b, 42, bronzeEdge * 0.22);
 
-      r = Math.max(6, Math.min(165, r - net * 5));
-      g = Math.max(12, Math.min(175, g - net * 6));
-      b = Math.max(6, Math.min(120, b - net * 4));
+      r = Math.max(12, Math.min(188, r - net * 5));
+      g = Math.max(22, Math.min(202, g - net * 6));
+      b = Math.max(10, Math.min(135, b - net * 4));
 
       const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.16;
       const bump = clamp01(
@@ -371,15 +372,16 @@ export function createEnchantedPeaceLeafTextures(anisotropy = 8): ProceduralText
           lateralVein * 0.36 -
           midrib * 0.4 -
           net * 0.24 +
-          (nHi - 0.5) * 0.06
+          (nHi - 0.5) * 0.08
       );
 
+      // Healthy natural HT satin cuticle (0.50..0.78), softly diffused under rim light
       const rough = clamp01(
-        0.32 +
+        0.54 +
           totalVein * 0.18 +
-          net * 0.07 +
-          (nMid - 0.5) * 0.05 +
-          (nHi - 0.5) * 0.04
+          net * 0.08 +
+          (nMid - 0.5) * 0.07 +
+          (nHi - 0.5) * 0.06
       );
 
       const idx = (py * size + px) * 4;

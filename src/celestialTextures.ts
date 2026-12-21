@@ -322,26 +322,27 @@ export function createCelestialLeafTextures(anisotropy = 8): ProceduralTextureSe
 
       const totalVein = clamp01(midrib * 0.94 + lateralVein * 0.7);
 
-      // Cool deep Type-0 blue-tinted emerald foliage (complements cool mauve-silver blooms)
-      const baseGrad = lerp(0.84, 1.06, clamp01(v * 0.74 + 0.18));
-      let r = (20 + nLo * 9 + nMid * 4) * baseGrad;
-      let g = (56 + nLo * 16 + nMid * 7) * baseGrad;
-      let b = (30 + nLo * 10 + nMid * 5) * baseGrad;
+      // Calm warm olive-yellow-green Type-0 foliage (shifted from cool blue toward warm yellow)
+      const baseGrad = lerp(0.85, 1.08, clamp01(v * 0.76 + 0.16));
+      const sunMottle = clamp01(nLo * 0.66 + v * 0.32 - 0.16);
+      let r = (43 + nLo * 13 + nMid * 5 + sunMottle * 8) * baseGrad;
+      let g = (67 + nLo * 17 + nMid * 7 + sunMottle * 8) * baseGrad;
+      let b = (17 + nLo * 4 + nMid * 2) * baseGrad;
 
-      r = lerp(r, 62, totalVein * 0.5);
-      g = lerp(g, 98, totalVein * 0.48);
-      b = lerp(b, 54, totalVein * 0.44);
+      r = lerp(r, 98, totalVein * 0.48);
+      g = lerp(g, 122, totalVein * 0.46);
+      b = lerp(b, 38, totalVein * 0.4);
 
-      // Subtle cool plum-tinted serrated edge
+      // Very delicate warm muted edge on serrated margin
       const marginProximity = clamp01((absDu - 0.35) / 0.15);
       const plumEdge = Math.pow(marginProximity, 2.0) * (0.45 + 0.55 * nMid);
-      r = lerp(r, 74, plumEdge * 0.26);
-      g = lerp(g, 42, plumEdge * 0.22);
-      b = lerp(b, 56, plumEdge * 0.24);
+      r = lerp(r, 98, plumEdge * 0.16);
+      g = lerp(g, 70, plumEdge * 0.14);
+      b = lerp(b, 52, plumEdge * 0.14);
 
-      r = Math.max(6, Math.min(160, r - net * 4));
-      g = Math.max(14, Math.min(176, g - net * 5));
-      b = Math.max(10, Math.min(140, b - net * 4));
+      r = Math.max(12, Math.min(185, r - net * 4));
+      g = Math.max(24, Math.min(205, g - net * 5));
+      b = Math.max(14, Math.min(155, b - net * 4));
 
       const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.15;
       const bump = clamp01(
@@ -350,16 +351,16 @@ export function createCelestialLeafTextures(anisotropy = 8): ProceduralTextureSe
           lateralVein * 0.34 -
           midrib * 0.38 -
           net * 0.22 +
-          (nHi - 0.5) * 0.05
+          (nHi - 0.5) * 0.07
       );
 
-      // Refined semi-glossy cuticle (0.34..0.52)
+      // Soft natural botanical satin-matte cuticle (0.55..0.82)
       const rough = clamp01(
-        0.35 +
+        0.59 +
           totalVein * 0.17 +
-          net * 0.06 +
-          (nMid - 0.5) * 0.05 +
-          (nHi - 0.5) * 0.04
+          net * 0.07 +
+          (nMid - 0.5) * 0.08 +
+          (nHi - 0.5) * 0.06
       );
 
       const idx = (py * size + px) * 4;

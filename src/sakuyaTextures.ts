@@ -321,26 +321,27 @@ export function createSakuyaLeafTextures(anisotropy = 8): ProceduralTextureSet {
 
       const totalVein = clamp01(midrib * 0.92 + lateralVein * 0.68);
 
-      // Fresh healthy Type-0 glossy medium-deep rose green (pairs luminously with sakura pink!)
-      const baseGrad = lerp(0.86, 1.08, clamp01(v * 0.72 + 0.18));
-      let r = (28 + nLo * 10 + nMid * 5) * baseGrad;
-      let g = (66 + nLo * 18 + nMid * 8) * baseGrad;
-      let b = (26 + nLo * 8 + nMid * 4) * baseGrad;
+      // Calm fresh yellow-green miniature-rose foliage (pairs gracefully with pale sakura pink)
+      const baseGrad = lerp(0.86, 1.09, clamp01(v * 0.76 + 0.16));
+      const sunMottle = clamp01(nLo * 0.68 + v * 0.32 - 0.16);
+      let r = (40 + nLo * 13 + nMid * 6 + sunMottle * 8) * baseGrad;
+      let g = (72 + nLo * 19 + nMid * 8 + sunMottle * 9) * baseGrad;
+      let b = (24 + nLo * 6 + nMid * 3 + sunMottle * 2) * baseGrad;
 
-      r = lerp(r, 74, totalVein * 0.52);
-      g = lerp(g, 112, totalVein * 0.5);
-      b = lerp(b, 44, totalVein * 0.4);
+      r = lerp(r, 96, totalVein * 0.5);
+      g = lerp(g, 132, totalVein * 0.48);
+      b = lerp(b, 50, totalVein * 0.38);
 
-      // Very delicate fresh rose-tinted rim on young serrated edge
+      // Very delicate soft rose-tinted rim on young serrated edge
       const marginProximity = clamp01((absDu - 0.36) / 0.14);
       const softRim = Math.pow(marginProximity, 2.0) * (0.45 + 0.55 * nMid);
-      r = lerp(r, 86, softRim * 0.22);
-      g = lerp(g, 48, softRim * 0.18);
-      b = lerp(b, 42, softRim * 0.16);
+      r = lerp(r, 106, softRim * 0.16);
+      g = lerp(g, 74, softRim * 0.14);
+      b = lerp(b, 58, softRim * 0.12);
 
-      r = Math.max(8, Math.min(170, r - net * 4));
-      g = Math.max(16, Math.min(188, g - net * 5));
-      b = Math.max(8, Math.min(130, b - net * 3));
+      r = Math.max(14, Math.min(194, r - net * 4));
+      g = Math.max(26, Math.min(214, g - net * 5));
+      b = Math.max(10, Math.min(144, b - net * 3));
 
       const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.14;
       const bump = clamp01(
@@ -349,16 +350,16 @@ export function createSakuyaLeafTextures(anisotropy = 8): ProceduralTextureSet {
           lateralVein * 0.32 -
           midrib * 0.36 -
           net * 0.2 +
-          (nHi - 0.5) * 0.05
+          (nHi - 0.5) * 0.07
       );
 
-      // Clean glossy Type-0 cuticle sheen (0.28..0.46)
+      // Natural soft-satin miniature leaf cuticle (0.52..0.78)
       const rough = clamp01(
-        0.29 +
-          totalVein * 0.16 +
-          net * 0.06 +
-          (nMid - 0.5) * 0.04 +
-          (nHi - 0.5) * 0.04
+        0.56 +
+          totalVein * 0.17 +
+          net * 0.07 +
+          (nMid - 0.5) * 0.07 +
+          (nHi - 0.5) * 0.06
       );
 
       const idx = (py * size + px) * 4;

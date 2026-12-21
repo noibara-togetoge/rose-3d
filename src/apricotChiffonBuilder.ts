@@ -940,19 +940,20 @@ function createApricotMaterials(maxAnisotropy: number): ApricotMaterials {
   }
 
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e4f2e0'),
+    color: new THREE.Color('#e8ede0'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.015,
+    bumpScale: 0.017,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.26,
-    clearcoatRoughness: 0.34,
-    reflectivity: 0.4,
-    sheen: 0.1,
-    sheenColor: new THREE.Color('#366430'),
-    sheenRoughness: 0.6,
+    clearcoat: 0.0,
+    specularIntensity: 0.24,
+    specularColor: new THREE.Color('#d8e2c4'),
+    reflectivity: 0.2,
+    sheen: 0.18,
+    sheenColor: new THREE.Color('#648a42'),
+    sheenRoughness: 0.78,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);

@@ -145,30 +145,29 @@ export function createChristianaPetalTextures(anisotropy = 8): ProceduralTexture
         Math.pow(clamp01(v * 1.45), 0.72) * (1 - 0.52 * Math.pow(clamp01((v - 0.78) / 0.22), 1.4));
       const combinedVein = clamp01((veinSignal * 0.34 + striae * 0.1 + fineStriae * 0.05) * veinMask);
 
-      // Base porcelain-ivory albedo kept cleanly below 246 so bright studio key lights
-      // preserve delicate form shading and never clip to flat white.
-      // Very subtle warm cream-apricot glow near the claw (v < 0.25) -> pure silk ivory mid -> airy white margin
-      const clawWarm = Math.exp(-Math.pow(v / 0.22, 1.8));
-      const rimBright = Math.pow(clamp01(Math.max(v, absDu * 1.75)), 2.8);
+      // Porcelain-ivory base calibrated around 218..242 so directional lighting & petal
+      // crevices carve crisp pearl-white sculptural depth (matching the reference photo!).
+      const clawWarm = Math.exp(-Math.pow(v / 0.24, 1.75));
+      const rimBright = Math.pow(clamp01(Math.max(v, absDu * 1.75)), 2.7);
 
-      let r = lerp(236, 244, clamp01(v * 1.2));
-      let g = lerp(222, 238, clamp01(v * 1.15));
-      let b = lerp(224, 240, clamp01(v * 1.15));
+      let r = lerp(224, 240, clamp01(v * 1.2));
+      let g = lerp(212, 234, clamp01(v * 1.15));
+      let b = lerp(215, 236, clamp01(v * 1.15));
 
       // Subtle warm creamy-blush tint at the claw
-      r = lerp(r, 238, clawWarm * 0.55);
-      g = lerp(g, 214, clawWarm * 0.5);
-      b = lerp(b, 206, clawWarm * 0.52);
+      r = lerp(r, 232, clawWarm * 0.55);
+      g = lerp(g, 204, clawWarm * 0.52);
+      b = lerp(b, 200, clawWarm * 0.52);
 
-      // Faint porcelain translucency brightening along thin rounded petal margin
-      r = lerp(r, 250, rimBright * 0.45);
-      g = lerp(g, 247, rimBright * 0.42);
-      b = lerp(b, 248, rimBright * 0.44);
+      // Luminous porcelain translucency along thin rounded petal margin
+      r = lerp(r, 248, rimBright * 0.46);
+      g = lerp(g, 245, rimBright * 0.44);
+      b = lerp(b, 246, rimBright * 0.45);
 
-      // Subtle translucent vein lines (slightly pinker/cooler delicate striation)
-      r -= combinedVein * 4.5;
-      g -= combinedVein * 8.5;
-      b -= combinedVein * 6.5;
+      // Subtle translucent vein lines
+      r -= combinedVein * 5.5;
+      g -= combinedVein * 10.5;
+      b -= combinedVein * 8.0;
 
       // Gentle organic mottling
       const mottle = (nLo - 0.5) * 6 + (nMid - 0.5) * 4 + (nHi - 0.5) * 2.5;
@@ -288,20 +287,21 @@ export function createChristianaLeafTextures(anisotropy = 8): ProceduralTextureS
 
       const totalVein = clamp01(midrib * 0.95 + lateralVein * 0.72);
 
-      // Rich deep Kordes forest-emerald green (healthier, slightly deeper & less bronzed than Krabat)
-      const baseGrad = lerp(0.84, 1.08, clamp01(v * 0.75 + 0.18));
-      let r = (24 + nLo * 10 + nMid * 5) * baseGrad;
-      let g = (56 + nLo * 18 + nMid * 8) * baseGrad;
-      let b = (22 + nLo * 7 + nMid * 4) * baseGrad;
+      // Calm warm yellow-green garden foliage (shifted from blue toward warm yellow-olive)
+      const baseGrad = lerp(0.85, 1.09, clamp01(v * 0.78 + 0.16));
+      const sunMottle = clamp01(nLo * 0.68 + v * 0.32 - 0.16);
+      let r = (45 + nLo * 14 + nMid * 6 + sunMottle * 9) * baseGrad;
+      let g = (69 + nLo * 18 + nMid * 8 + sunMottle * 9) * baseGrad;
+      let b = (15 + nLo * 4 + nMid * 2) * baseGrad;
 
-      // Clean lighter green veins
-      r = lerp(r, 64, totalVein * 0.56);
-      g = lerp(g, 98, totalVein * 0.54);
-      b = lerp(b, 38, totalVein * 0.42);
+      // Clean warm yellow-green veins
+      r = lerp(r, 102, totalVein * 0.54);
+      g = lerp(g, 126, totalVein * 0.52);
+      b = lerp(b, 36, totalVein * 0.4);
 
-      r = Math.max(6, Math.min(160, r - net * 5));
-      g = Math.max(14, Math.min(180, g - net * 7));
-      b = Math.max(6, Math.min(120, b - net * 4));
+      r = Math.max(12, Math.min(190, r - net * 5));
+      g = Math.max(24, Math.min(210, g - net * 7));
+      b = Math.max(10, Math.min(140, b - net * 4));
 
       const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.15;
       const bump = clamp01(
@@ -310,16 +310,16 @@ export function createChristianaLeafTextures(anisotropy = 8): ProceduralTextureS
           lateralVein * 0.36 -
           midrib * 0.4 -
           net * 0.25 +
-          (nHi - 0.5) * 0.07
+          (nHi - 0.5) * 0.08
       );
 
-      // Semi-glossy Kordes foliage (0.36..0.58)
+      // Natural satin-matte Kordes foliage (0.56..0.84)
       const rough = clamp01(
-        0.40 +
-          totalVein * 0.18 +
+        0.6 +
+          totalVein * 0.17 +
           net * 0.08 +
-          (nMid - 0.5) * 0.06 +
-          (nHi - 0.5) * 0.04
+          (nMid - 0.5) * 0.08 +
+          (nHi - 0.5) * 0.06
       );
 
       const idx = (py * size + px) * 4;

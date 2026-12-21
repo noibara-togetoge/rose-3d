@@ -341,19 +341,20 @@ export function createApricotChiffonLeafTextures(anisotropy = 8): ProceduralText
 
       const totalVein = clamp01(midrib * 0.95 + lateralVein * 0.72);
 
-      // Rich deep Kordes glossy forest-green (Photo 2 & 3!)
-      const baseGrad = lerp(0.84, 1.07, clamp01(v * 0.76 + 0.18));
-      let r = (20 + nLo * 9 + nMid * 5) * baseGrad;
-      let g = (52 + nLo * 17 + nMid * 8) * baseGrad;
-      let b = (19 + nLo * 7 + nMid * 4) * baseGrad;
+      // Calm medium-deep yellow-green-infused rose foliage (balanced against soft apricot blooms)
+      const baseGrad = lerp(0.85, 1.09, clamp01(v * 0.78 + 0.16));
+      const sunMottle = clamp01(nLo * 0.68 + v * 0.32 - 0.16);
+      let r = (36 + nLo * 12 + nMid * 6 + sunMottle * 7) * baseGrad;
+      let g = (66 + nLo * 18 + nMid * 8 + sunMottle * 8) * baseGrad;
+      let b = (21 + nLo * 6 + nMid * 3 + sunMottle * 1) * baseGrad;
 
-      r = lerp(r, 58, totalVein * 0.54);
-      g = lerp(g, 92, totalVein * 0.52);
-      b = lerp(b, 34, totalVein * 0.4);
+      r = lerp(r, 90, totalVein * 0.52);
+      g = lerp(g, 122, totalVein * 0.5);
+      b = lerp(b, 45, totalVein * 0.4);
 
-      r = Math.max(6, Math.min(160, r - net * 5));
-      g = Math.max(14, Math.min(180, g - net * 7));
-      b = Math.max(6, Math.min(120, b - net * 4));
+      r = Math.max(12, Math.min(185, r - net * 5));
+      g = Math.max(24, Math.min(205, g - net * 7));
+      b = Math.max(10, Math.min(135, b - net * 4));
 
       const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.15;
       const bump = clamp01(
@@ -362,16 +363,16 @@ export function createApricotChiffonLeafTextures(anisotropy = 8): ProceduralText
           lateralVein * 0.36 -
           midrib * 0.4 -
           net * 0.25 +
-          (nHi - 0.5) * 0.07
+          (nHi - 0.5) * 0.08
       );
 
-      // Glossy Kordes ADR-grade foliage (0.35..0.55)
+      // Natural satin-matte botanical cuticle (0.54..0.82), soft under strong rim light
       const rough = clamp01(
-        0.36 +
-          totalVein * 0.18 +
+        0.58 +
+          totalVein * 0.17 +
           net * 0.08 +
-          (nMid - 0.5) * 0.06 +
-          (nHi - 0.5) * 0.04
+          (nMid - 0.5) * 0.08 +
+          (nHi - 0.5) * 0.06
       );
 
       const idx = (py * size + px) * 4;

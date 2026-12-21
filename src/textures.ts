@@ -409,29 +409,30 @@ export function createLeafTextures(anisotropy = 8): ProceduralTextureSet {
 
       const totalVein = clamp01(midrib * 0.95 + lateralVein * 0.72);
 
-      // Natural olive-moss rose green base matching Krabat foliage
-      const marginProximity = clamp01((absDu - 0.34) / 0.16);
-      const baseDark = lerp(0.86, 1.1, clamp01(v * 0.8 + 0.15));
+      // Deep, rich olive-forest green with anthocyanin bronze margin matching dark-crimson Krabat
+      const marginProximity = clamp01((absDu - 0.33) / 0.17);
+      const baseDark = lerp(0.84, 1.06, clamp01(v * 0.78 + 0.16));
+      const sunMottle = clamp01(nLo * 0.65 + v * 0.3 - 0.18);
 
-      let r = (36 + nLo * 12 + nMid * 6) * baseDark;
-      let g = (66 + nLo * 20 + nMid * 9) * baseDark;
-      let b = (28 + nLo * 8 + nMid * 4) * baseDark;
+      let r = (29 + nLo * 10 + nMid * 5 + sunMottle * 5) * baseDark;
+      let g = (56 + nLo * 16 + nMid * 7 + sunMottle * 6) * baseDark;
+      let b = (22 + nLo * 6 + nMid * 3 + sunMottle * 1) * baseDark;
 
-      // Lighter olive-green midrib & lateral veins
-      r = lerp(r, 82, totalVein * 0.6);
-      g = lerp(g, 110, totalVein * 0.56);
-      b = lerp(b, 48, totalVein * 0.44);
+      // Subdued olive-green midrib & lateral veins
+      r = lerp(r, 76, totalVein * 0.54);
+      g = lerp(g, 102, totalVein * 0.5);
+      b = lerp(b, 42, totalVein * 0.4);
 
-      // Subtle reddish-bronze edge tint typical of young dark-red rose foliage
-      const edgeTint = Math.pow(marginProximity, 1.9) * (0.6 + 0.4 * nMid);
-      r = lerp(r, 86, edgeTint * 0.42);
-      g = lerp(g, 48, edgeTint * 0.25);
-      b = lerp(b, 30, edgeTint * 0.2);
+      // Anthocyanin reddish-bronze serrated edge tint characteristic of deep-crimson rose foliage
+      const edgeTint = Math.pow(marginProximity, 1.85) * (0.55 + 0.45 * nMid);
+      r = lerp(r, 94, edgeTint * 0.48);
+      g = lerp(g, 42, edgeTint * 0.34);
+      b = lerp(b, 32, edgeTint * 0.26);
 
       // Slight darkening inside fine inter-vein cushions
-      r = Math.max(8, Math.min(180, r - net * 6));
-      g = Math.max(16, Math.min(190, g - net * 8));
-      b = Math.max(8, Math.min(140, b - net * 5));
+      r = Math.max(8, Math.min(165, r - net * 6));
+      g = Math.max(14, Math.min(180, g - net * 8));
+      b = Math.max(8, Math.min(130, b - net * 5));
 
       // Bump: inter-vein leaf blade gently convex, veins delicately recessed on upper surface
       const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.14;
@@ -444,13 +445,13 @@ export function createLeafTextures(anisotropy = 8): ProceduralTextureSet {
           (nHi - 0.5) * 0.08
       );
 
-      // Natural rose leaf roughness: matte-satin foliage (0.58..0.76) on blade, rougher in veins
+      // Natural rose leaf roughness: matte-satin foliage (0.62..0.86) on blade, rougher in veins
       const rough = clamp01(
-        0.60 +
+        0.66 +
           totalVein * 0.16 +
           net * 0.08 +
-          (nMid - 0.5) * 0.07 +
-          (nHi - 0.5) * 0.05
+          (nMid - 0.5) * 0.08 +
+          (nHi - 0.5) * 0.06
       );
 
       const idx = (py * size + px) * 4;

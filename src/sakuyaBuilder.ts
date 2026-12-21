@@ -824,21 +824,22 @@ function createSakuyaMaterials(maxAnisotropy: number): SakuyaMaterials {
   ];
   materials.push(...petalBands);
 
-  // Glossy spotless Type-0 miniature-rose foliage
+  // Fresh soft-satin Type-0 miniature-rose foliage
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e6f4e2'),
+    color: new THREE.Color('#ebf0df'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.014,
+    bumpScale: 0.016,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.26,
-    clearcoatRoughness: 0.34,
-    reflectivity: 0.42,
-    sheen: 0.08,
-    sheenColor: new THREE.Color('#3c6e38'),
-    sheenRoughness: 0.54,
+    clearcoat: 0.0,
+    specularIntensity: 0.25,
+    specularColor: new THREE.Color('#dbe6c7'),
+    reflectivity: 0.2,
+    sheen: 0.18,
+    sheenColor: new THREE.Color('#6c9448'),
+    sheenRoughness: 0.76,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);

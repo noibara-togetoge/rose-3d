@@ -116,6 +116,7 @@ function evalObovateCoords(s: number, v: number, notchStrength: number): { xNorm
  */
 function createChristianaPetalGeometry(
   t: number,
+  petalIndex: number,
   notchStrength: number,
   segsU: number,
   segsV: number
@@ -129,14 +130,15 @@ function createChristianaPetalGeometry(
   const colors = new Float32Array(vertCount * 3);
   const indices: number[] = [];
 
-  // Radial color progression across 76 densely nested whorls:
-  // t = 0.00..0.34 : luminous sweet rose-pink heart (Photos 1, 2, 3)
-  // t = 0.34..0.68 : soft shell-pink transitioning smoothly to creamy pearl
-  // t = 0.68..1.00 : pure creamy porcelain white outer cup & guard petals
-  const deepHeart = 1 - smoothstep(0.04, 0.38, t);
-  const heartPink = 1 - smoothstep(0.08, 0.56, t);
-  const midBlush = 1 - smoothstep(0.32, 0.76, t);
-  const outerGuard = smoothstep(0.78, 1.0, t);
+  // Radial color progression across 76 densely nested whorls (matching Photo 2!):
+  // t = 0.00..0.52 : brimming ruffled pastel rose-pink quartered heart filling the cup mouth
+  // t = 0.46..0.76 : soft shell-blush transitioning into sculpted pearl-white globe
+  // t = 0.72..1.00 : luminous creamy-white outer cup & floppy flared scalloped guard wings
+  const deepHeart = 1 - smoothstep(0.06, 0.48, t);
+  const heartPink = 1 - smoothstep(0.14, 0.68, t);
+  const midBlush = 1 - smoothstep(0.44, 0.82, t);
+  const outerGuard = smoothstep(0.76, 1.0, t);
+  const petalToneJitter = (((petalIndex * 41) % 11) / 10 - 0.5) * 0.068;
 
   const tmpColor = new THREE.Color();
 
@@ -149,55 +151,66 @@ function createChristianaPetalGeometry(
       const { xNorm, vEff } = evalObovateCoords(s, v, notchStrength);
       const idx = j * cols + i;
 
-      // Map UVs cleanly to the obovate silhouette so radial veins fan organically
       uvs[idx * 2] = 0.5 + xNorm * 0.48;
       uvs[idx * 2 + 1] = clamp01(vEff);
 
-      // Within each petal: belly & inner cup hold richer rose-blush,
-      // while the delicate curved outer rim softens into airy luminous porcelain-white.
-      const rimFade = smoothstep(0.46, 0.98, v) * 0.44 + Math.pow(absS, 2.2) * 0.14;
-      const localDeep = clamp01(deepHeart * (1 - rimFade * 0.38));
-      const localPink = clamp01(heartPink * (1 - rimFade * 0.46));
-      const localBlush = clamp01(midBlush * (1 - rimFade * 0.56));
+      const rimRibbon = smoothstep(0.72, 0.99, v) * (0.7 + 0.3 * (1 - absS * 0.42));
+      const rimFade = smoothstep(0.56, 0.98, v) * 0.32 + Math.pow(absS, 2.2) * 0.12;
+      const localDeep = clamp01(deepHeart * (1 - rimFade * 0.28));
+      const localPink = clamp01(heartPink * (1 - rimFade * 0.36));
+      const localBlush = clamp01(midBlush * (1 - rimFade * 0.46));
 
-      // Warm creamy porcelain-white base (never harsh bluish chalk white)
-      let r = 0.972;
-      let g = 0.958;
-      let b = 0.946;
+      // Warm creamy porcelain-white outer base (sculptural tone so shaded globes look like Photo 2!)
+      let r = 0.958;
+      let g = 0.942;
+      let b = 0.934;
 
       // Middle shell-pink wash
-      r = lerp(r, 0.98, localBlush);
-      g = lerp(g, 0.805, localBlush);
-      b = lerp(b, 0.85, localBlush);
+      r = lerp(r, 0.968, localBlush);
+      g = lerp(g, 0.79, localBlush);
+      b = lerp(b, 0.835, localBlush);
 
-      // Sweet pastel rose-pink heart
-      r = lerp(r, 0.955, localPink * 0.88);
-      g = lerp(g, 0.57, localPink * 0.88);
-      b = lerp(b, 0.675, localPink * 0.88);
+      // Sweet pastel rose-pink ruffled rosette heart (clearly readable across ~60% of cup mouth!)
+      r = lerp(r, 0.942, localPink * 0.9);
+      g = lerp(g, 0.57, localPink * 0.9);
+      b = lerp(b, 0.672, localPink * 0.9);
 
-      // Juicier strawberry-blush glow deep in the innermost nested folds (Photo 2 & 3!)
-      r = lerp(r, 0.925, localDeep * 0.72);
-      g = lerp(g, 0.435, localDeep * 0.72);
-      b = lerp(b, 0.545, localDeep * 0.72);
+      // Deeper rosy crevice glow tucked inside the ruffled pink rosette folds (Photo 2!)
+      r = lerp(r, 0.885, localDeep * 0.78);
+      g = lerp(g, 0.415, localDeep * 0.78);
+      b = lerp(b, 0.54, localDeep * 0.78);
 
-      // Warm rosy-apricot translucency near the lower claw inside the heart
-      const clawDepth = Math.exp(-Math.pow(vEff / 0.32, 1.7));
-      const heartWarm = clawDepth * lerp(0.55, 0.0, smoothstep(0.0, 0.5, t));
-      r = lerp(r, 0.93, heartWarm);
-      g = lerp(g, 0.44, heartWarm);
+      // Warm rosy-blush multi-bounce depth inside the heart claw
+      const clawDepth = Math.exp(-Math.pow(vEff / 0.42, 1.55));
+      const heartWarm = clawDepth * lerp(0.66, 0.08, smoothstep(0.0, 0.65, t));
+      r = lerp(r, 0.865, heartWarm);
+      g = lerp(g, 0.42, heartWarm);
       b = lerp(b, 0.51, heartWarm);
 
       // Subtle pale celadon-cream blush right at the claw of outermost white guard petals
       const guardBase = outerGuard * Math.exp(-Math.pow(vEff / 0.26, 1.8));
-      r = lerp(r, 0.905, guardBase * 0.42);
-      g = lerp(g, 0.928, guardBase * 0.42);
-      b = lerp(b, 0.855, guardBase * 0.42);
+      r = lerp(r, 0.86, guardBase * 0.44);
+      g = lerp(g, 0.89, guardBase * 0.44);
+      b = lerp(b, 0.82, guardBase * 0.44);
 
-      // Warm rosy shadow floor near base so deep folds stay luminous
-      const baseShade = lerp(0.86, 1.0, smoothstep(0.0, 0.36, vEff));
-      r *= lerp(baseShade, 1.0, 0.52);
-      g *= lerp(baseShade, 1.0, 0.08);
-      b *= lerp(baseShade, 1.0, 0.2);
+      // Crisp sculptural crevice shading + pearl-silk rim catchlight so every ruffled petal
+      // inside the white porcelain globe reads clearly from afar (Photo 2!)
+      const creviceOcclusion = lerp(0.58, 1.0, smoothstep(0.06, 0.78, vEff));
+      const innerCreviceBoost = lerp(0.84, 0.94, t);
+      const shadeMul = lerp(creviceOcclusion * innerCreviceBoost, 1.0, rimRibbon * 0.88);
+      r *= lerp(shadeMul, 1.0, 0.25);
+      g *= lerp(shadeMul, 1.0, 0.04);
+      b *= lerp(shadeMul, 1.0, 0.1);
+
+      // Keep pink rim catchlight delicately shell-pink on inner petals, crisp porcelain on outer!
+      const rimStrength = rimRibbon * lerp(0.32, 0.46, t);
+      r = lerp(r, 0.988, rimStrength);
+      g = lerp(g, lerp(0.82, 0.975, Math.pow(t, 1.3)), rimStrength);
+      b = lerp(b, lerp(0.865, 0.972, Math.pow(t, 1.3)), rimStrength);
+
+      r += petalToneJitter * 0.65;
+      g += petalToneJitter * 0.9;
+      b += petalToneJitter * 0.85;
 
       tmpColor.setRGB(clamp01(r), clamp01(g), clamp01(b), THREE.SRGBColorSpace);
       colors[idx * 3] = tmpColor.r;
@@ -266,79 +279,71 @@ function updateChristianaPetalGeometry(petal: ChristianaPetalData, bloom: number
   const cols = segsU + 1;
   const rows = segsV + 1;
 
-  const innerHeart = 1 - smoothstep(0.0, 0.34, t);
-  const midCupBand = smoothstep(0.18, 0.44, t) * (1 - smoothstep(0.78, 0.96, t));
-  const guardOuter = smoothstep(0.80, 0.98, t);
+  const innerHeart = 1 - smoothstep(0.0, 0.46, t);
+  const midCupBand = smoothstep(0.22, 0.5, t) * (1 - smoothstep(0.76, 0.95, t));
+  const guardOuter = smoothstep(0.76, 0.97, t);
   const outerFactor = Math.pow(t, 1.05);
 
-  // Subtle 4-lobe quartered-rosette clustering on the innermost pink petals at fuller bloom (Photo 1)
-  const quarterLobe = Math.sin(angle * 4.0 + 0.6) * innerHeart * smoothstep(0.45, 1.0, bloom);
+  // Expressive 4-lobe quartered-rosette cushion inside the white porcelain globe (Photo 2!)
+  const quarterLobe = Math.sin(angle * 4.0 + 0.6) * innerHeart * smoothstep(0.28, 1.0, bloom);
+  // 5-petal scalloped outer white guard wings flaring organically around the round globe (Photo 2!)
+  const outerScallop = Math.sin(angle * 5.0 + 0.4) * guardOuter * smoothstep(0.2, 1.0, bloom);
 
-  // Opening choreography:
-  const guardOpen = Math.pow(bloom, 0.82);
-  const midOpen = Math.pow(bloom, 0.94);
-  const coreOpen = smoothstep(0.42, 1.0, bloom);
+  const guardOpen = Math.pow(bloom, 0.78);
+  const midOpen = Math.pow(bloom, 0.92);
+  const coreOpen = smoothstep(0.36, 1.0, bloom);
   const openBlend = lerp(
-    lerp(coreOpen, midOpen, smoothstep(0.0, 0.42, t)),
+    lerp(coreOpen, midOpen, smoothstep(0.0, 0.44, t)),
     guardOpen,
     guardOuter
   );
 
-  // Petal dimensions:
-  // Plump, generous middle cup shells forming a big round sphere (~80% of total flower width),
-  // with shorter ruffled pink petals packed densely into the deep heart.
-  const baseHeight = lerp(0.54, 1.08, Math.pow(t, 0.66));
-  const guardHeightTrim = 1 - guardOuter * 0.05;
+  // Brimming ruffled pink rosette packed right up to the mouth of the white globe (Photo 2!)
+  const baseHeight = lerp(0.7, 1.08, Math.pow(t, 0.7));
+  const guardHeightTrim = 1 - guardOuter * 0.03;
   const height =
     baseHeight *
     guardHeightTrim *
     heightScale *
     lerp(0.88, 1.04, bloom) *
-    (1 + quarterLobe * 0.06);
+    (1 + quarterLobe * 0.09 + outerScallop * 0.08);
 
   const maxHalfWidth =
-    lerp(0.24, 0.66, Math.pow(t, 0.58)) * widthScale * lerp(0.92, 1.04, bloom);
+    lerp(0.28, 0.66, Math.pow(t, 0.58)) * widthScale * lerp(0.92, 1.04, bloom);
 
-  // Attachment ring on receptacle:
-  // Innermost 24 petals stay tightly packed around the heart even at bloom = 1.0 so the center
-  // stays a lush ruffled pink rosette (Photo 1) rather than a hollow ring!
-  const budRBase = lerp(0.028, 0.245, Math.pow(t, 1.12));
-  const openRBase = lerp(0.064, 0.315, Math.pow(t, 1.04));
+  const budRBase = lerp(0.026, 0.245, Math.pow(t, 1.12));
+  const openRBase = lerp(0.044, 0.312, Math.pow(t, 1.04));
   const rBase =
     lerp(budRBase, openRBase, lerp(coreOpen, bloom, smoothstep(0.0, 0.5, t))) + radialJitter;
 
   const yBase =
-    lerp(0.095, -0.042, Math.pow(t, 0.9)) -
-    coreOpen * innerHeart * 0.032 -
-    guardOuter * bloom * 0.02;
+    lerp(0.13, -0.046, Math.pow(t, 0.86)) -
+    coreOpen * innerHeart * 0.026 -
+    guardOuter * bloom * 0.028;
 
-  // === Spine Curvature (Plump Globular Deep Cup -> Opulent Cupped Rosette) ===
+  // === Spine Curvature (Plump Pearl-White Globe + Loose Wavy Guard Wings, Photo 2!) ===
   const budTilt = lerp(0.09, 0.42, Math.pow(t, 1.12));
-  // Middle petals launch generously outward at the belly, while inner heart petals stay upright & nestled
-  const midOpenTilt = lerp(0.26, 0.96, Math.pow(t, 0.88));
-  // Guard petals frame the round cup gracefully without flattening into an oversized saucer
-  const guardExtraFlare = guardOuter * lerp(0.08, 0.34, guardOpen);
+  const midOpenTilt = lerp(0.26, 0.98, Math.pow(t, 0.88));
+  // Loose, organically scalloped outer white guard petals flaring around the plump globe!
+  const guardExtraFlare = guardOuter * lerp(0.22, 0.66, guardOpen) + outerScallop * 0.16;
   const tilt =
     lerp(budTilt, midOpenTilt, openBlend) +
     guardExtraFlare +
-    quarterLobe * 0.14 +
-    tiltJitter * (0.35 + 0.65 * bloom);
+    quarterLobe * 0.2 +
+    tiltJitter * (0.52 + 0.82 * bloom);
 
-  // Plump lower belly swell gives Christiana its famous chubby rounded base (Photo 2 & 3)
   const bellyBulgeAngle =
-    lerp(0.18, 0.38, Math.sin(t * Math.PI * 0.86)) * lerp(0.96, 0.78, openBlend);
+    lerp(0.2, 0.4, Math.sin(t * Math.PI * 0.86)) * lerp(0.96, 0.78, openBlend);
 
-  // Strong INWARD curving chalice hug (`抱え込み`) on middle & inner whorls
   const cupHugPeak =
-    lerp(0.76, 1.06, midCupBand) * (1 - guardOuter * lerp(0.24, 0.66, guardOpen));
+    lerp(0.76, 1.06, midCupBand) * (1 - guardOuter * lerp(0.38, 0.86, guardOpen));
   const upperInwardCup =
-    cupHugPeak * lerp(1.18, 0.72, Math.pow(bloom, 1.02)) * cupDepthScale;
+    cupHugPeak * lerp(1.16, 0.68, Math.pow(bloom, 1.0)) * cupDepthScale;
 
-  // Gentle outward lip kiss only on outermost guard petals and slightly at full bloom
   const baseLipCurl =
-    (guardOuter * lerp(0.06, 0.34, guardOpen) +
-      midCupBand * smoothstep(0.72, 1.0, bloom) * 0.12) *
-    lerp(0.2, 1.0, bloom);
+    (guardOuter * lerp(0.22, 0.68, guardOpen) +
+      midCupBand * smoothstep(0.58, 1.0, bloom) * 0.18) *
+    lerp(0.28, 1.0, bloom);
 
   // Deep spoon-cupping transverse radius
   const baseCupRadius =
@@ -826,11 +831,11 @@ function createChristianaMaterials(maxAnisotropy: number): ChristianaMaterials {
 
   const BAND_COUNT = 5;
   const petalBands: THREE.MeshPhysicalMaterial[] = [];
-  const innerEmissive = new THREE.Color('#cf4c76');
-  const midEmissive = new THREE.Color('#cc8498');
-  const outerEmissive = new THREE.Color('#b8aca8');
-  const innerSheen = new THREE.Color('#ffb0c8');
-  const outerSheen = new THREE.Color('#fff6f2');
+  const innerEmissive = new THREE.Color('#c84c74');
+  const midEmissive = new THREE.Color('#c68496');
+  const outerEmissive = new THREE.Color('#b4a8a6');
+  const innerSheen = new THREE.Color('#f7a4be');
+  const outerSheen = new THREE.Color('#f6efec');
 
   for (let b = 0; b < BAND_COUNT; b++) {
     const bt = b / (BAND_COUNT - 1);
@@ -846,18 +851,18 @@ function createChristianaMaterials(maxAnisotropy: number): ChristianaMaterials {
       color: new THREE.Color('#ffffff'),
       map: petalTextures.map,
       bumpMap: petalTextures.bumpMap,
-      bumpScale: lerp(0.015, 0.011, bt),
+      bumpScale: lerp(0.017, 0.013, bt),
       roughnessMap: petalTextures.roughnessMap,
       roughness: 1.0,
       metalness: 0.0,
       vertexColors: true,
       emissive: emColor,
-      emissiveIntensity: lerp(0.28, 0.055, Math.pow(bt, 0.78)),
-      sheen: lerp(0.78, 0.55, bt),
+      emissiveIntensity: lerp(0.11, 0.01, Math.pow(bt, 0.82)),
+      sheen: lerp(0.4, 0.24, bt),
       sheenColor: shColor,
-      sheenRoughness: lerp(0.52, 0.6, bt),
-      clearcoat: 0.05,
-      clearcoatRoughness: 0.56,
+      sheenRoughness: lerp(0.62, 0.72, bt),
+      clearcoat: 0.02,
+      clearcoatRoughness: 0.64,
       side: THREE.DoubleSide,
     });
     petalBands.push(mat);
@@ -865,19 +870,20 @@ function createChristianaMaterials(maxAnisotropy: number): ChristianaMaterials {
   }
 
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e6f2e2'),
+    color: new THREE.Color('#edeed6'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.015,
+    bumpScale: 0.017,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.24,
-    clearcoatRoughness: 0.36,
-    reflectivity: 0.38,
-    sheen: 0.1,
-    sheenColor: new THREE.Color('#3a6834'),
-    sheenRoughness: 0.62,
+    clearcoat: 0.0,
+    specularIntensity: 0.22,
+    specularColor: new THREE.Color('#e0e4bc'),
+    reflectivity: 0.18,
+    sheen: 0.18,
+    sheenColor: new THREE.Color('#76923c'),
+    sheenRoughness: 0.78,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);
@@ -1015,7 +1021,7 @@ function buildChristianaFlowerHead(mats: ChristianaMaterials, lod: ChristianaHea
     const t = i / (PETAL_COUNT - 1);
     const angle = i * GOLDEN_ANGLE;
     const notchStrength = (0.015 + rng() * 0.025) * (t > 0.22 ? 1.0 : 0.45);
-    const geo = createChristianaPetalGeometry(t, notchStrength, segsU, segsV);
+    const geo = createChristianaPetalGeometry(t, i, notchStrength, segsU, segsV);
     geometries.push(geo);
 
     const bandIdx = Math.min(BAND_COUNT - 1, Math.floor(t * BAND_COUNT));
@@ -1031,14 +1037,14 @@ function buildChristianaFlowerHead(mats: ChristianaMaterials, lod: ChristianaHea
       index: i,
       t,
       angle,
-      widthScale: 0.93 + rng() * 0.14,
-      heightScale: 0.95 + rng() * 0.1,
-      cupDepthScale: 0.93 + rng() * 0.14,
-      twistOffset: 0.14 * (1 - t) + 0.015 + (rng() - 0.5) * 0.04,
+      widthScale: 0.9 + rng() * 0.2,
+      heightScale: 0.88 + rng() * 0.22,
+      cupDepthScale: 0.9 + rng() * 0.2,
+      twistOffset: 0.15 * (1 - t) + 0.015 + (rng() - 0.5) * 0.052,
       rufflePhase: rng() * Math.PI * 2,
-      ruffleFreq: 2.5 + rng() * 1.9,
-      ruffleAmp: 0.007 + rng() * 0.011,
-      tiltJitter: (rng() - 0.5) * 0.036,
+      ruffleFreq: 2.3 + rng() * 1.7,
+      ruffleAmp: 0.009 + rng() * 0.012,
+      tiltJitter: (rng() - 0.5) * 0.075,
       radialJitter: (rng() - 0.5) * 0.006,
       notchStrength,
       asymBias: (rng() - 0.5) * 0.6,
@@ -1383,7 +1389,7 @@ export function createChristianaPottedKit(maxAnisotropy = 8): CultivarPottedKit 
     thornMaterial: mats.thornMaterial,
     createStage: (initialBloom: number): FlowerHeadStage => {
       const built = buildChristianaFlowerHead(mats, {
-        segsU: 10,
+        segsU: 11,
         segsV: 7,
         sepalSegsU: 4,
         sepalSegsV: 8,

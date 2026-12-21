@@ -10,6 +10,7 @@ import { buildApricotChiffonRose } from './apricotChiffonBuilder';
 import { buildSakuyaRose } from './sakuyaBuilder';
 import { buildCelestialRose } from './celestialBuilder';
 import { buildLilienthalRose } from './lilienthalBuilder';
+import { buildPierreDeRonsardRose } from './pierreDeRonsardBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
@@ -22,7 +23,8 @@ type CultivarKey =
   | 'krabat'
   | 'sakuya'
   | 'celestial'
-  | 'lilienthal';
+  | 'lilienthal'
+  | 'pierreDeRonsard';
 type DisplayMode = 'cut' | 'potted';
 type CameraPresetKey = 'front' | 'threeQuarter' | 'top' | 'closeup' | 'reset';
 
@@ -107,6 +109,16 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     defaultBloom: 0.56,
     potSize: 'tenGo',
     buildCut: buildLilienthalRose,
+  },
+  pierreDeRonsard: {
+    key: 'pierreDeRonsard',
+    titleEn: 'Pierre de Ronsard',
+    titleJp: 'メイアン — クリーム白〜ローズピンクのディープカップ〜ロゼット咲き',
+    pottedTitleJp: 'メイアン — CL（つるバラ）· オベリスク仕立て · 大輪数輪咲き · 10号角深鉢',
+    docTitle: 'Pierre de Ronsard — メイアン ピエール ドゥ ロンサール 3D',
+    defaultBloom: 0.62,
+    potSize: 'tenGo',
+    buildCut: buildPierreDeRonsardRose,
   },
 };
 
@@ -310,7 +322,8 @@ function init(): void {
     paramRose === 'apricotChiffon' ||
     paramRose === 'sakuya' ||
     paramRose === 'celestial' ||
-    paramRose === 'lilienthal'
+    paramRose === 'lilienthal' ||
+    paramRose === 'pierreDeRonsard'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');
@@ -324,6 +337,9 @@ function init(): void {
     ? Math.max(0, Math.min(1, parsedBloom))
     : CULTIVARS[initialCultivar].defaultBloom;
   const paramView = params.get('view') as CameraPresetKey | null;
+  const paramRimRaw = params.get('rim');
+  const parsedRim = paramRimRaw !== null ? Number(paramRimRaw) : NaN;
+  const initialRim = Number.isFinite(parsedRim) ? Math.max(0, Math.min(5, parsedRim)) : 2.65;
 
   // === Renderer ===
   const renderer = new THREE.WebGLRenderer({
@@ -411,7 +427,7 @@ function init(): void {
     keyAzimuth: 38, // degrees
     keyElevation: 50, // degrees
     ambientIntensity: 0.44,
-    rimIntensity: 2.65,
+    rimIntensity: initialRim,
     background: initialBg as BackgroundKey,
   };
 
@@ -495,7 +511,7 @@ function init(): void {
     if (!theme) return;
     const baseExp = theme.isLight ? 0.98 : 1.08;
     const cultivarFactor =
-      state.cultivar === 'christiana'
+      state.cultivar === 'christiana' || state.cultivar === 'pierreDeRonsard'
         ? 0.92
         : state.cultivar === 'celestial'
           ? 0.93
@@ -766,6 +782,7 @@ function init(): void {
       '木花姫 さくや': 'sakuya',
       'ザ セレスティアル': 'celestial',
       リリエンタール: 'lilienthal',
+      ピエールドゥロンサール: 'pierreDeRonsard',
     })
     .name('品種')
     .onChange((val: CultivarKey) => {
@@ -936,7 +953,11 @@ function init(): void {
     if (state.mode === 'potted' && activePottedRose) {
       // Pot & obelisk stay 100% grounded; only the plant canopy sways gently in the breeze!
       const swayAmp =
-        state.cultivar === 'christiana' || state.cultivar === 'lilienthal' ? 0.0012 : 0.0042;
+        state.cultivar === 'christiana' ||
+        state.cultivar === 'lilienthal' ||
+        state.cultivar === 'pierreDeRonsard'
+          ? 0.0012
+          : 0.0042;
       activePottedRose.canopyGroup.rotation.z = Math.sin(elapsed * 0.48) * swayAmp;
       activePottedRose.canopyGroup.rotation.x = Math.cos(elapsed * 0.35) * swayAmp * 0.65;
     } else if (activeRose) {

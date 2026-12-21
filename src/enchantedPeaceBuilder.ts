@@ -830,19 +830,20 @@ function createPeaceMaterials(maxAnisotropy: number): PeaceMaterials {
   materials.push(...petalBands);
 
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e4f0e0'),
+    color: new THREE.Color('#e8ede0'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.016,
+    bumpScale: 0.018,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.36,
-    clearcoatRoughness: 0.28,
-    reflectivity: 0.46,
-    sheen: 0.08,
-    sheenColor: new THREE.Color('#345c30'),
-    sheenRoughness: 0.58,
+    clearcoat: 0.0,
+    specularIntensity: 0.28,
+    specularColor: new THREE.Color('#d8e2c4'),
+    reflectivity: 0.22,
+    sheen: 0.17,
+    sheenColor: new THREE.Color('#648840'),
+    sheenRoughness: 0.74,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);

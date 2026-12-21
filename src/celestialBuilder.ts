@@ -819,21 +819,22 @@ function createCelestialMaterials(maxAnisotropy: number): CelestialMaterials {
   ];
   materials.push(...petalBands);
 
-  // Cool deep Type-0 rose foliage (natural semi-glossy sheen, never overly plastic)
+  // Calm warm yellow-olive Type-0 rose foliage (natural matte-satin finish, soft under rim light)
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#dcece4'),
+    color: new THREE.Color('#ebecd6'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.015,
+    bumpScale: 0.017,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.24,
-    clearcoatRoughness: 0.36,
-    reflectivity: 0.4,
-    sheen: 0.08,
-    sheenColor: new THREE.Color('#325e52'),
-    sheenRoughness: 0.58,
+    clearcoat: 0.0,
+    specularIntensity: 0.22,
+    specularColor: new THREE.Color('#dce2bc'),
+    reflectivity: 0.18,
+    sheen: 0.17,
+    sheenColor: new THREE.Color('#6e8c40'),
+    sheenRoughness: 0.78,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);

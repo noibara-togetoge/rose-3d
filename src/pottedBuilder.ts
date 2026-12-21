@@ -15,6 +15,7 @@ import { createKrabatPottedKit } from './roseBuilder';
 import { createSakuyaPottedKit } from './sakuyaBuilder';
 import { createCelestialPottedKit } from './celestialBuilder';
 import { createLilienthalPottedKit } from './lilienthalBuilder';
+import { createPierreDeRonsardPottedKit } from './pierreDeRonsardBuilder';
 import type { RoseAssembly } from './roseBuilder';
 
 export type PottedCultivarKey =
@@ -24,7 +25,8 @@ export type PottedCultivarKey =
   | 'krabat'
   | 'sakuya'
   | 'celestial'
-  | 'lilienthal';
+  | 'lilienthal'
+  | 'pierreDeRonsard';
 
 export interface PottedRoseAssembly extends RoseAssembly {
   /** World-space focus point of a hero bloom/cluster for the closeup camera preset. */
@@ -1395,16 +1397,16 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
       0.68
     );
 
-    // Compact lateral flowering shoots hugging the obelisk pillar closely (like uploaded_media_1!)
+    // Abundant lateral flowering shoots hugging the obelisk pillar closely (Photo 2!)
     // plus ONE graceful longer arching spray on cane 2 for authentic botanical asymmetry!
     const lateralFracs =
       cIdx === 0
-        ? [0.34, 0.68, 0.96]
+        ? [0.22, 0.48, 0.74, 0.97]
         : cIdx === 1
-          ? [0.25, 0.54, 0.78, 0.97]
+          ? [0.18, 0.39, 0.6, 0.8, 0.98]
           : cIdx === 2
-            ? [0.28, 0.56, 0.82, 0.98]
-            : [0.24, 0.5, 0.75, 0.96];
+            ? [0.2, 0.42, 0.64, 0.84, 0.98]
+            : [0.18, 0.38, 0.58, 0.78, 0.97];
 
     lateralFracs.forEach((lf, lIdx) => {
       const origin = caneCurve.getPoint(lf);
@@ -1412,11 +1414,11 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
       const perp = new THREE.Vector3(-radOut.z, 0, radOut.x);
 
       const isGracefulArch = cIdx === 2 && lIdx === 1;
-      const shootLen = isGracefulArch ? 2.15 : 0.72 + rng() * 0.45;
+      const shootLen = isGracefulArch ? 2.05 : 0.68 + rng() * 0.42;
       const sideBias = (rng() - 0.5) * 0.52;
       const outVec = radOut.clone().addScaledVector(perp, sideBias).normalize();
 
-      const lift = isGracefulArch ? 0.52 : 0.76 + rng() * 0.36;
+      const lift = isGracefulArch ? 0.52 : 0.72 + rng() * 0.34;
       const midPt = origin
         .clone()
         .addScaledVector(outVec, shootLen * 0.54)
@@ -1424,7 +1426,7 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
       const endPt = origin
         .clone()
         .addScaledVector(outVec, shootLen)
-        .add(new THREE.Vector3(0, shootLen * lift * (isGracefulArch ? 0.62 : 0.92), 0));
+        .add(new THREE.Vector3(0, shootLen * lift * (isGracefulArch ? 0.62 : 0.88), 0));
 
       const sideCurve = new THREE.CatmullRomCurve3([origin, midPt, endPt]);
 
@@ -1455,27 +1457,28 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
         0.62
       );
 
-      const isVegOnly = origin.y < 5.5 && lIdx === 0 && cIdx % 2 === 0;
-      if (!isVegOnly) {
-        const clusterSize =
-          isGracefulArch ? 2 : origin.y > 12.2 ? 3 : lIdx === lateralFracs.length - 1 ? 3 : 2 + Math.floor(rng() * 2);
+      const clusterSize =
+        isGracefulArch
+          ? 3
+          : origin.y > 11.5
+            ? 3 + (rng() < 0.45 ? 1 : 0)
+            : 2 + Math.floor(rng() * 2) + (lIdx === lateralFracs.length - 1 ? 1 : 0);
 
-        addClusterInflorescence(
-          sideCurve,
-          0.028,
-          clusterSize,
-          0.35, // plump globular deep-cup Christiana blooms!
-          0.42, // romantic outward-facing nod on the vertical tower
-          shootGreenCol,
-          pedicelCol,
-          rng,
-          tubes,
-          flowers,
-          leaves,
-          leafScale * 0.86,
-          cIdx === 1 && lIdx === cane.heroAtIdx
-        );
-      }
+      addClusterInflorescence(
+        sideCurve,
+        0.028,
+        clusterSize,
+        0.385, // plump globular porcelain-and-blush Christiana blooms (Photo 2!)
+        0.48, // graceful outward-facing poise so rosy inner cups & white globes shine
+        shootGreenCol,
+        pedicelCol,
+        rng,
+        tubes,
+        flowers,
+        leaves,
+        leafScale * 0.86,
+        cIdx === 1 && lIdx === cane.heroAtIdx
+      );
     });
 
     // Dense short leafy axillary shoots clothing the obelisk pillar like a lush green rose tower!
@@ -2240,6 +2243,241 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
 }
 
 /**
+ * 8. ピエール ドゥ ロンサール (Pierre de Ronsard / Eden Rose 85 — Meilland)
+ *    CL (つるバラ) · 伸長 2.5〜3.5m · オベリスク螺旋誘引（段差仕立て）· 大輪 1〜3輪咲き
+ *    Vigorous thick climbing canes spiraled around the gothic obelisk, draped with generous
+ *    arching laterals bearing heavy, nodding large creamy-ivory & carmine-rose deep cups!
+ */
+function generatePierreDeRonsardObeliskArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(198508);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+  const ties: TiePlacement[] = [];
+
+  const woodyCol = new THREE.Color('#c2a082');
+  const caneGreenCol = new THREE.Color('#d6e6c0');
+  const shootGreenCol = new THREE.Color('#eaf8d2');
+  const pedicelCol = new THREE.Color('#ecdcc8');
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.36, 0);
+  const leafScale = 1.08;
+
+  // 4 sturdy vigorous Meilland climbing canes spiraled around the gothic obelisk (段差誘引)
+  const climberCanes = [
+    { startAngle: 0.42, topY: 10.6, turns: 0.92, rBase: 0.116, heroAtIdx: -1 },
+    { startAngle: 2.02, topY: 12.6, turns: 1.18, rBase: 0.126, heroAtIdx: 2 },
+    { startAngle: 3.58, topY: 14.1, turns: 1.38, rBase: 0.132, heroAtIdx: -1 },
+    { startAngle: 5.14, topY: 15.05, turns: 1.54, rBase: 0.122, heroAtIdx: -1 },
+  ];
+
+  const obeliskRingYs = [3.75, 6.25, 8.75, 11.2, 13.5];
+
+  climberCanes.forEach((cane, cIdx) => {
+    const pts: THREE.Vector3[] = [];
+    const steps = 26;
+    const yStart = crownBase.y;
+    const ySpan = cane.topY - yStart;
+
+    for (let s = 0; s <= steps; s++) {
+      const f = s / steps;
+      const y = yStart + f * ySpan;
+      const outEase = Math.min(1, f * 4.5);
+      const smoothOut = outEase * outEase * (3 - 2 * outEase);
+      const targetR = getObeliskRadiusAtY(y) + 0.072 + Math.sin(f * Math.PI * 3 + cIdx) * 0.032;
+      const r = lerp(0.15, targetR, smoothOut);
+      const theta = cane.startAngle + f * cane.turns * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
+    }
+
+    const caneCurve = new THREE.CatmullRomCurve3(pts);
+    const rTop = 0.054;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: cane.rBase,
+      rEnd: rTop,
+      tubularSegs: 42,
+      radialSegs: 9,
+      colorStart: woodyCol,
+      colorEnd: caneGreenCol,
+    });
+
+    for (const ry of obeliskRingYs) {
+      if (ry > yStart + 0.3 && ry < cane.topY - 0.25) {
+        const fRing = (ry - yStart) / ySpan;
+        const pRing = caneCurve.getPoint(fRing);
+        const tRing = caneCurve.getTangent(fRing).normalize();
+        ties.push({
+          pos: pRing,
+          tangent: tRing,
+          radius: lerp(cane.rBase, rTop, fRing) + 0.026,
+        });
+      }
+    }
+
+    // Lush substantial 5-leaflet climber foliage clothing the spiraled canes
+    populateShootNodes(
+      caneCurve,
+      cane.rBase,
+      rTop,
+      0.54,
+      0.5,
+      0.26,
+      leafScale * 1.0,
+      5,
+      rng,
+      leaves,
+      thorns,
+      0.55,
+      cIdx * 1.55,
+      0.68
+    );
+
+    // Abundant arching flowering laterals cascading lushly from lower tower to crown (Photo 1!)
+    const lateralFracs =
+      cIdx === 0
+        ? [0.14, 0.34, 0.55, 0.76, 0.96]
+        : cIdx === 1
+          ? [0.14, 0.31, 0.48, 0.65, 0.82, 0.97]
+          : cIdx === 2
+            ? [0.16, 0.33, 0.5, 0.67, 0.84, 0.98]
+            : [0.14, 0.3, 0.46, 0.63, 0.79, 0.93, 0.99];
+
+    lateralFracs.forEach((lf, lIdx) => {
+      const origin = caneCurve.getPoint(lf);
+      const radOut = new THREE.Vector3(origin.x, 0, origin.z).normalize();
+      const perp = new THREE.Vector3(-radOut.z, 0, radOut.x);
+
+      const isGracefulArch = (cIdx === 2 && lIdx === 1) || (cIdx === 3 && lIdx === 2);
+      const shootLen = isGracefulArch ? 1.85 : 0.72 + rng() * 0.44;
+      const sideBias = (rng() - 0.5) * 0.48;
+      const outVec = radOut.clone().addScaledVector(perp, sideBias).normalize();
+
+      // Arching curve that lifts smoothly and bows gently under the opulent bloom clusters
+      const lift = isGracefulArch ? 0.5 : 0.68 + rng() * 0.28;
+      const midPt = origin
+        .clone()
+        .addScaledVector(outVec, shootLen * 0.54)
+        .add(new THREE.Vector3(0, shootLen * lift * 0.66, 0));
+      const endPt = origin
+        .clone()
+        .addScaledVector(outVec, shootLen)
+        .add(new THREE.Vector3(0, shootLen * lift * (isGracefulArch ? 0.48 : 0.78), 0));
+
+      const sideCurve = new THREE.CatmullRomCurve3([origin, midPt, endPt]);
+
+      tubes.push({
+        curve: sideCurve,
+        rStart: 0.048,
+        rEnd: 0.032,
+        tubularSegs: 12,
+        radialSegs: 7,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+
+      populateShootNodes(
+        sideCurve,
+        0.048,
+        0.032,
+        0.34,
+        0.14,
+        0.16,
+        leafScale * 0.94,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.32,
+        cIdx * 4 + lIdx * 1.9,
+        0.64
+      );
+
+      // Luxurious 2..4 bloom antique sprays cascading down the obelisk pillar (Photo 1!)
+      const clusterSize =
+        isGracefulArch
+          ? 3
+          : lIdx === lateralFracs.length - 1
+            ? 3 + (rng() < 0.45 ? 1 : 0)
+            : 2 + (rng() < 0.65 ? 1 : 0);
+
+      addClusterInflorescence(
+        sideCurve,
+        0.032,
+        clusterSize,
+        0.425, // opulent大輪 Pierre de Ronsard blooms!
+        0.54, // romantic outward-facing nod showcasing the warm rose-pink chalice
+        shootGreenCol,
+        pedicelCol,
+        rng,
+        tubes,
+        flowers,
+        leaves,
+        leafScale * 0.88,
+        cIdx === 1 && lIdx === cane.heroAtIdx
+      );
+    });
+
+    // Dense leafy axillary shoots clothing the wrought-iron tower naturally (Photo 1!)
+    for (let k = 0; k < 7; k++) {
+      const f = 0.08 + k * 0.13 + rng() * 0.04;
+      const pt = caneCurve.getPoint(f);
+      const rad = new THREE.Vector3(pt.x, 0, pt.z).normalize();
+      const perp = new THREE.Vector3(-rad.z, 0, rad.x);
+      const dir = rad.clone().addScaledVector(perp, (rng() - 0.5) * 1.05).normalize();
+      const vLen = 0.58 + rng() * 0.48;
+      const vCurve = new THREE.CatmullRomCurve3([
+        pt,
+        pt.clone().addScaledVector(dir, vLen * 0.55).add(new THREE.Vector3(0, 0.3, 0)),
+        pt.clone().addScaledVector(dir, vLen).add(new THREE.Vector3(0, 0.46, 0)),
+      ]);
+      tubes.push({
+        curve: vCurve,
+        rStart: 0.038,
+        rEnd: 0.022,
+        tubularSegs: 8,
+        radialSegs: 6,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+      populateShootNodes(
+        vCurve,
+        0.038,
+        0.022,
+        0.3,
+        0.1,
+        0.06,
+        leafScale * 0.96,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.2,
+        cIdx * 7 + k * 2.1,
+        0.65
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties,
+    potSize: 'tenGo',
+    crownScale: 1.04,
+    rachisRadiusScale: 1.04,
+    usesObelisk: true,
+    totalHeight: 17.8,
+    leafBaseLen: 0.92,
+    leafBaseWidth: 0.59,
+  };
+}
+
+/**
  * Light iterative anti-overlap separation between nearby flower heads so cluster
  * blooms nestle naturally cheek-to-cheek without petals intersecting.
  */
@@ -2284,6 +2522,16 @@ function computeStageBlooms(
       clamp01(Math.pow(b, 0.52) * 1.15),
     ];
   }
+  if (cultivarKey === 'pierreDeRonsard') {
+    // Showcase Pierre de Ronsard's iconic stages simultaneously across the obelisk:
+    // plump ovoid bud (0) -> half-open ivory-pink cup (1) -> glowing deep cup (2) -> quartered rosette (3)
+    return [
+      clamp01(b * 0.32),
+      clamp01(b * 0.68),
+      clamp01(b * 0.98),
+      clamp01(Math.pow(b, 0.72) * 1.12),
+    ];
+  }
   return [
     clamp01(b * 0.42),
     clamp01(b * 0.72),
@@ -2308,6 +2556,8 @@ function createCultivarKit(key: PottedCultivarKey, maxAnisotropy: number): Culti
       return createCelestialPottedKit(maxAnisotropy);
     case 'lilienthal':
       return createLilienthalPottedKit(maxAnisotropy);
+    case 'pierreDeRonsard':
+      return createPierreDeRonsardPottedKit(maxAnisotropy);
   }
 }
 
@@ -2327,6 +2577,8 @@ function generateArchitecture(key: PottedCultivarKey): GeneratedPlantArchitectur
       return generateCelestialArchitecture();
     case 'lilienthal':
       return generateLilienthalObeliskArchitecture();
+    case 'pierreDeRonsard':
+      return generatePierreDeRonsardObeliskArchitecture();
   }
 }
 
@@ -2469,7 +2721,32 @@ export function buildPottedRose(
   }));
 
   const leafletMatricesByVariant: THREE.Matrix4[][] = [[], [], []];
+  const leafletColorsByVariant: THREE.Color[][] = [[], [], []];
   const rachisMatrices: THREE.Matrix4[] = [];
+
+  // Precompute canopy height range for subtle organic upper-sunlit yellow-green variation
+  let minLeafY = Infinity;
+  let maxLeafY = -Infinity;
+  for (const cl of arch.leaves) {
+    if (cl.pos.y < potDims.height + 0.08) continue;
+    if (cl.pos.y < minLeafY) minLeafY = cl.pos.y;
+    if (cl.pos.y > maxLeafY) maxLeafY = cl.pos.y;
+  }
+  const leafSpanY = Math.max(0.5, maxLeafY - minLeafY);
+  const isDeepCrimsonFoliage = cultivarKey === 'krabat';
+  const isWarmYellowGreenFoliage =
+    cultivarKey === 'christiana' ||
+    cultivarKey === 'pierreDeRonsard' ||
+    cultivarKey === 'celestial';
+  const lowerCanopyTint = new THREE.Color(
+    isDeepCrimsonFoliage ? '#bac8b0' : isWarmYellowGreenFoliage ? '#ccd4b2' : '#c8d6bc'
+  );
+  const midCanopyTint = new THREE.Color(
+    isDeepCrimsonFoliage ? '#d6e0ca' : isWarmYellowGreenFoliage ? '#e0e6c4' : '#dde7ce'
+  );
+  const upperYoungTint = new THREE.Color(
+    isDeepCrimsonFoliage ? '#e0d6be' : isWarmYellowGreenFoliage ? '#eef0ca' : '#ebf2d4'
+  );
 
   const yUp = new THREE.Vector3(0, 1, 0);
   const zFwd = new THREE.Vector3(0, 0, 1);
@@ -2533,6 +2810,10 @@ export function buildPottedRose(
             { z: 0.23 * rScale, yaw: -1.18, pitch: 0.18, sx: 0.72, sy: 0.72, sz: 0.74 },
           ];
 
+    const heightFrac = clamp01((cl.pos.y - minLeafY) / leafSpanY);
+    const leafHash = (((cl.variantSeed * 2654435761) >>> 0) % 1000) / 1000;
+    const baseCanopyT = clamp01(heightFrac * 0.78 + leafHash * 0.28 - 0.06);
+
     specs.forEach((sp, sIdx) => {
       pLocal.set(0, 0, sp.z);
       qLocal.setFromEuler(new THREE.Euler(sp.pitch, sp.yaw, 0, 'YXZ'));
@@ -2552,6 +2833,17 @@ export function buildPottedRose(
 
       const vIdx = (cl.variantSeed + sIdx) % leafletGeos.length;
       leafletMatricesByVariant[vIdx].push(worldMat.clone());
+
+      // Slight leaflet-to-leaflet organic freshness variation (terminal leaflet subtly brighter)
+      const jitter = (((cl.variantSeed * 31 + sIdx * 17) % 19) / 19 - 0.5) * 0.12;
+      const tCol = clamp01(baseCanopyT + (sIdx === 0 ? 0.06 : 0) + jitter);
+      const col = new THREE.Color();
+      if (tCol < 0.5) {
+        col.copy(lowerCanopyTint).lerp(midCanopyTint, tCol * 2);
+      } else {
+        col.copy(midCanopyTint).lerp(upperYoungTint, (tCol - 0.5) * 2);
+      }
+      leafletColorsByVariant[vIdx].push(col);
     });
   }
 
@@ -2561,10 +2853,13 @@ export function buildPottedRose(
     inst.name = `CompoundLeaflets_v${vIdx}`;
     inst.castShadow = true;
     inst.receiveShadow = true;
+    const cols = leafletColorsByVariant[vIdx];
     for (let i = 0; i < mats.length; i++) {
       inst.setMatrixAt(i, mats[i]);
+      inst.setColorAt(i, cols[i]);
     }
     inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     plantWorldOffset.add(inst);
   });
 

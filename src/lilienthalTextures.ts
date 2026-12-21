@@ -324,26 +324,27 @@ export function createLilienthalLeafTextures(anisotropy = 8): ProceduralTextureS
 
       const totalVein = clamp01(midrib * 0.94 + lateralVein * 0.7);
 
-      // Healthy, rich medium-deep Type-0 emerald green (complements wisteria-lilac flowers)
-      const baseGrad = lerp(0.84, 1.07, clamp01(v * 0.74 + 0.18));
-      let r = (24 + nLo * 9 + nMid * 5) * baseGrad;
-      let g = (60 + nLo * 17 + nMid * 8) * baseGrad;
-      let b = (26 + nLo * 8 + nMid * 4) * baseGrad;
+      // Calm healthy yellow-green-infused Type-0 foliage (pairs softly with wisteria-lilac blooms)
+      const baseGrad = lerp(0.85, 1.09, clamp01(v * 0.76 + 0.16));
+      const sunMottle = clamp01(nLo * 0.66 + v * 0.32 - 0.16);
+      let r = (37 + nLo * 12 + nMid * 5 + sunMottle * 7) * baseGrad;
+      let g = (68 + nLo * 18 + nMid * 8 + sunMottle * 8) * baseGrad;
+      let b = (26 + nLo * 7 + nMid * 3 + sunMottle * 2) * baseGrad;
 
-      r = lerp(r, 68, totalVein * 0.52);
-      g = lerp(g, 104, totalVein * 0.5);
-      b = lerp(b, 46, totalVein * 0.42);
+      r = lerp(r, 92, totalVein * 0.5);
+      g = lerp(g, 126, totalVein * 0.48);
+      b = lerp(b, 52, totalVein * 0.4);
 
-      // Subtle fresh reddish-plum tint on serrated leaf margin
+      // Subtle muted plum tint on serrated leaf margin
       const marginProximity = clamp01((absDu - 0.35) / 0.15);
       const plumEdge = Math.pow(marginProximity, 2.0) * (0.45 + 0.55 * nMid);
-      r = lerp(r, 82, plumEdge * 0.28);
-      g = lerp(g, 42, plumEdge * 0.24);
-      b = lerp(b, 50, plumEdge * 0.22);
+      r = lerp(r, 102, plumEdge * 0.2);
+      g = lerp(g, 68, plumEdge * 0.18);
+      b = lerp(b, 66, plumEdge * 0.16);
 
-      r = Math.max(6, Math.min(165, r - net * 4));
-      g = Math.max(14, Math.min(182, g - net * 5));
-      b = Math.max(8, Math.min(136, b - net * 4));
+      r = Math.max(12, Math.min(188, r - net * 4));
+      g = Math.max(24, Math.min(208, g - net * 5));
+      b = Math.max(12, Math.min(148, b - net * 4));
 
       const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.15;
       const bump = clamp01(
@@ -352,16 +353,16 @@ export function createLilienthalLeafTextures(anisotropy = 8): ProceduralTextureS
           lateralVein * 0.34 -
           midrib * 0.38 -
           net * 0.22 +
-          (nHi - 0.5) * 0.05
+          (nHi - 0.5) * 0.07
       );
 
-      // Natural satin-glossy Type-0 cuticle (0.33..0.50)
+      // Natural satin-matte Type-0 cuticle (0.54..0.82)
       const rough = clamp01(
-        0.34 +
+        0.58 +
           totalVein * 0.17 +
-          net * 0.06 +
-          (nMid - 0.5) * 0.05 +
-          (nHi - 0.5) * 0.04
+          net * 0.07 +
+          (nMid - 0.5) * 0.08 +
+          (nHi - 0.5) * 0.06
       );
 
       const idx = (py * size + px) * 4;

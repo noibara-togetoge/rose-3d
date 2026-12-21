@@ -866,19 +866,20 @@ function createLilienthalMaterials(maxAnisotropy: number): LilienthalMaterials {
   materials.push(...petalBands);
 
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e2f0e2'),
+    color: new THREE.Color('#e7eee0'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.015,
+    bumpScale: 0.017,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.25,
-    clearcoatRoughness: 0.35,
-    reflectivity: 0.42,
-    sheen: 0.08,
-    sheenColor: new THREE.Color('#346042'),
-    sheenRoughness: 0.56,
+    clearcoat: 0.0,
+    specularIntensity: 0.24,
+    specularColor: new THREE.Color('#d8e3c7'),
+    reflectivity: 0.2,
+    sheen: 0.18,
+    sheenColor: new THREE.Color('#628a4a'),
+    sheenRoughness: 0.76,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);
