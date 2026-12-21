@@ -1,9 +1,68 @@
 import * as THREE from 'three';
 
-export const POT_HEIGHT = 3.4; // 34 cm (10号角深鉢 real height, 1 unit = 10 cm)
-export const POT_TOP_HALF = 1.35; // 27 cm outer top width
-export const POT_BOT_HALF = 1.05; // 21 cm outer bottom width
-export const SOIL_SURFACE_Y = 3.12; // ~2.8 cm below top rim
+export type PotSizeKey = 'tenGo' | 'sixGo';
+
+export interface PotDimensions {
+  height: number;
+  topHalf: number;
+  botHalf: number;
+  soilSurfaceY: number;
+  cornerRadiusBot: number;
+  cornerRadiusTop: number;
+  collarHeight: number;
+  collarOverhang: number;
+  rimThickness: number;
+  notchHalf: number;
+  notchSlope: number;
+  notchHeight: number;
+  pebbleCount: number;
+  pebbleScale: number;
+  shadowRadius: number;
+}
+
+export const POT_DIMENSIONS: Record<PotSizeKey, PotDimensions> = {
+  // 10号角深鉢 (バラの家: 上27cm / 下21cm / 高さ34cm, 1 unit = 10 cm)
+  tenGo: {
+    height: 3.4,
+    topHalf: 1.35,
+    botHalf: 1.05,
+    soilSurfaceY: 3.12,
+    cornerRadiusBot: 0.19,
+    cornerRadiusTop: 0.232,
+    collarHeight: 0.48,
+    collarOverhang: 0.056,
+    rimThickness: 0.058,
+    notchHalf: 0.44,
+    notchSlope: 0.07,
+    notchHeight: 0.21,
+    pebbleCount: 135,
+    pebbleScale: 1.0,
+    shadowRadius: 7.2,
+  },
+  // 6号角深鉢 (バラの家 プレミアローズセレクション: 上15.6cm / 下13.0cm / 高さ21.0cm)
+  sixGo: {
+    height: 2.1,
+    topHalf: 0.78,
+    botHalf: 0.65,
+    soilSurfaceY: 1.9,
+    cornerRadiusBot: 0.12,
+    cornerRadiusTop: 0.145,
+    collarHeight: 0.31,
+    collarOverhang: 0.036,
+    rimThickness: 0.04,
+    notchHalf: 0.25,
+    notchSlope: 0.045,
+    notchHeight: 0.135,
+    pebbleCount: 72,
+    pebbleScale: 0.72,
+    shadowRadius: 4.4,
+  },
+};
+
+export const POT_HEIGHT = POT_DIMENSIONS.tenGo.height; // 34 cm (10号角深鉢 real height, 1 unit = 10 cm)
+export const POT_TOP_HALF = POT_DIMENSIONS.tenGo.topHalf; // 27 cm outer top width
+export const POT_BOT_HALF = POT_DIMENSIONS.tenGo.botHalf; // 21 cm outer bottom width
+export const SOIL_SURFACE_Y = POT_DIMENSIONS.tenGo.soilSurfaceY; // ~2.8 cm below top rim
 
 export const OBELISK_RADIUS = 0.94;
 export const OBELISK_SHOULDER_Y = 13.5;
@@ -272,35 +331,45 @@ function createSoilTextures(maxAnisotropy: number): {
 }
 
 /**
- * Builds the custom lofted geometry for the 10号角深鉢 (square deep rose pot)
+ * Builds the custom lofted geometry for a バラの家 square deep rose pot (10号 / 6号角深鉢)
  * featuring:
- * - Rounded square corners with clean flat tapered faces (21cm bottom -> 27cm top, 34cm tall)
+ * - Rounded square corners with clean flat tapered faces
  * - Signature thick top collar/rim band with crisp stepped lip overhang
  * - Signature 4 bottom ventilation/drainage notch cutouts leaving 4 sturdy corner feet
  * - Thick beveled top rim descending into the inner wall down past the soil line
  */
-function createSquareDeepPotGeometry(): THREE.BufferGeometry {
+function createSquareDeepPotGeometry(dims: PotDimensions): THREE.BufferGeometry {
+  const h = dims.height;
+  const bot = dims.botHalf;
+  const top = dims.topHalf;
+  const crBot = dims.cornerRadiusBot;
+  const crTop = dims.cornerRadiusTop;
+  const collarBotY = h - dims.collarHeight;
+  const bodyTopHalf = top - dims.collarOverhang;
+  const lerpBody = (f: number) => bot + (bodyTopHalf - bot) * f;
+  const lerpCr = (f: number) => crBot + (crTop - crBot) * f;
+
   // Profile stations from outer bottom -> outer body -> stepped collar -> rounded lip -> inner wall
   const rings: { y: number; half: number; cr: number; v: number; notchLift: boolean }[] = [
-    { y: 0.0, half: POT_BOT_HALF, cr: 0.19, v: 1.0, notchLift: true },
-    { y: 0.06, half: POT_BOT_HALF + 0.008, cr: 0.192, v: 0.98, notchLift: true },
-    { y: 0.24, half: POT_BOT_HALF + 0.028, cr: 0.196, v: 0.93, notchLift: false },
-    { y: 0.95, half: 1.135, cr: 0.205, v: 0.72, notchLift: false },
-    { y: 1.9, half: 1.215, cr: 0.214, v: 0.44, notchLift: false },
-    { y: 2.84, half: 1.292, cr: 0.222, v: 0.17, notchLift: false },
+    { y: 0.0, half: bot, cr: crBot, v: 1.0, notchLift: true },
+    { y: h * 0.018, half: lerpBody(0.03), cr: lerpCr(0.03), v: 0.98, notchLift: true },
+    { y: h * 0.07, half: lerpBody(0.11), cr: lerpCr(0.1), v: 0.93, notchLift: false },
+    { y: h * 0.28, half: lerpBody(0.35), cr: lerpCr(0.32), v: 0.72, notchLift: false },
+    { y: h * 0.56, half: lerpBody(0.68), cr: lerpCr(0.62), v: 0.44, notchLift: false },
+    { y: collarBotY - 0.04, half: bodyTopHalf, cr: lerpCr(0.84), v: 0.17, notchLift: false },
     // Crisp stepped underside of top collar band
-    { y: 2.86, half: 1.295, cr: 0.222, v: 0.16, notchLift: false },
-    { y: 2.89, half: 1.345, cr: 0.23, v: 0.15, notchLift: false },
-    { y: 2.93, half: 1.352, cr: 0.232, v: 0.14, notchLift: false },
-    // Tall signature top collar band (~4.8 cm)
-    { y: 3.36, half: 1.368, cr: 0.235, v: 0.02, notchLift: false },
+    { y: collarBotY - 0.02, half: bodyTopHalf + 0.003, cr: lerpCr(0.85), v: 0.16, notchLift: false },
+    { y: collarBotY + 0.01, half: top - 0.005, cr: crTop - 0.002, v: 0.15, notchLift: false },
+    { y: collarBotY + 0.05, half: top + 0.002, cr: crTop, v: 0.14, notchLift: false },
+    // Tall signature top collar band
+    { y: h - 0.04, half: top + 0.016, cr: crTop + 0.003, v: 0.02, notchLift: false },
     // Beveled rim top
-    { y: 3.4, half: 1.356, cr: 0.232, v: 0.0, notchLift: false },
-    { y: 3.4, half: 1.305, cr: 0.22, v: 0.02, notchLift: false },
-    { y: 3.37, half: 1.288, cr: 0.215, v: 0.04, notchLift: false },
+    { y: h, half: top + 0.005, cr: crTop, v: 0.0, notchLift: false },
+    { y: h, half: top - dims.rimThickness * 0.78, cr: crTop - 0.012, v: 0.02, notchLift: false },
+    { y: h - 0.03, half: top - dims.rimThickness * 1.06, cr: crTop - 0.017, v: 0.04, notchLift: false },
     // Inner pot wall going down below soil surface
-    { y: 2.92, half: 1.26, cr: 0.21, v: 0.18, notchLift: false },
-    { y: 2.55, half: 1.23, cr: 0.205, v: 0.28, notchLift: false },
+    { y: dims.soilSurfaceY - 0.18, half: top - dims.rimThickness * 1.5, cr: crTop - 0.022, v: 0.18, notchLift: false },
+    { y: dims.soilSurfaceY - 0.52, half: top - dims.rimThickness * 1.95, cr: crTop - 0.027, v: 0.28, notchLift: false },
   ];
 
   const perimSegs = 96; // 24 segments per side for super crisp notches & smooth corners
@@ -312,9 +381,7 @@ function createSquareDeepPotGeometry(): THREE.BufferGeometry {
   const uvs = new Float32Array(vertCount * 2);
   const indices: number[] = [];
 
-  const notchHalf = 0.44; // ~8.8 cm wide cutout notch on each bottom face
-  const notchSlope = 0.07; // angled notch cheeks
-  const notchHeight = 0.21;
+  const { notchHalf, notchSlope, notchHeight } = dims;
 
   for (let r = 0; r < ringCount; r++) {
     const ring = rings[r];
@@ -364,10 +431,11 @@ function createSquareDeepPotGeometry(): THREE.BufferGeometry {
 }
 
 /** Creates an organic lumpy soil surface mesh shaped cleanly to the rounded-square pot interior. */
-function createSoilSurfaceGeometry(): THREE.BufferGeometry {
+function createSoilSurfaceGeometry(dims: PotDimensions): THREE.BufferGeometry {
   const segs = 28;
-  const half = 1.28;
-  const cornerR = 0.21;
+  const half = dims.topHalf - dims.rimThickness * 1.18;
+  const cornerR = Math.max(0.08, dims.cornerRadiusTop - 0.02);
+  const scaleRatio = half / 1.28;
   const rng = mulberry32(55123);
 
   const cols = segs + 1;
@@ -398,17 +466,18 @@ function createSoilSurfaceGeometry(): THREE.BufferGeometry {
 
       const rad = Math.hypot(x, z) / half;
       // Gentle root-crown mound at center + organic potting mix lumps
-      const mound = Math.max(0, 1 - rad * rad) * 0.095;
-      const edgeTuck = Math.pow(Math.min(1, rad), 4) * -0.04;
+      const mound = Math.max(0, 1 - rad * rad) * 0.095 * scaleRatio;
+      const edgeTuck = Math.pow(Math.min(1, rad), 4) * -0.04 * scaleRatio;
       const micro =
         (Math.sin(x * 7.2 + z * 5.3) * 0.014 +
           Math.cos(x * 11.4 - z * 9.8) * 0.011 +
           (rng() - 0.5) * 0.018) *
+        scaleRatio *
         (1 - Math.pow(Math.min(1, rad), 3) * 0.6);
 
       const idx = j * cols + i;
       positions[idx * 3] = x;
-      positions[idx * 3 + 1] = SOIL_SURFACE_Y + mound + edgeTuck + micro;
+      positions[idx * 3 + 1] = dims.soilSurfaceY + mound + edgeTuck + micro;
       positions[idx * 3 + 2] = z;
 
       uvs[idx * 2] = u;
@@ -435,13 +504,17 @@ function createSoilSurfaceGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Builds the complete 10号角深鉢 (dark teal-green square deep rose pot)
+ * Builds a complete バラの家 square deep rose pot (10号角深鉢 or 6号角深鉢)
  * with rose potting soil, scattered 3D akadama/pumice/bark mulch granules,
  * and a soft contact-shadow floor catcher.
  */
-export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
+export function buildSquareDeepPot(
+  size: PotSizeKey = 'tenGo',
+  maxAnisotropy = 8
+): PotAssembly {
+  const dims = POT_DIMENSIONS[size];
   const group = new THREE.Group();
-  group.name = 'TenGoSquarePot';
+  group.name = size === 'sixGo' ? 'SixGoSquarePot' : 'TenGoSquarePot';
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -464,7 +537,7 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   });
   materials.push(potMat);
 
-  const potGeo = createSquareDeepPotGeometry();
+  const potGeo = createSquareDeepPotGeometry(dims);
   geometries.push(potGeo);
   const potMesh = new THREE.Mesh(potGeo, potMat);
   potMesh.name = 'PotBody';
@@ -472,8 +545,8 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   potMesh.receiveShadow = true;
   group.add(potMesh);
 
-  // Recessed bottom baseplate (sits above the 4 ventilation notch cutouts at y = 0.22)
-  const basePlateGeo = new THREE.BoxGeometry(POT_BOT_HALF * 1.98, 0.06, POT_BOT_HALF * 1.98);
+  // Recessed bottom baseplate (sits above the 4 ventilation notch cutouts)
+  const basePlateGeo = new THREE.BoxGeometry(dims.botHalf * 1.98, 0.05, dims.botHalf * 1.98);
   geometries.push(basePlateGeo);
   const basePlateMat = new THREE.MeshStandardMaterial({
     color: '#0c332d',
@@ -483,7 +556,7 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   materials.push(basePlateMat);
   const basePlate = new THREE.Mesh(basePlateGeo, basePlateMat);
   basePlate.name = 'PotRecessedBase';
-  basePlate.position.set(0, 0.23, 0);
+  basePlate.position.set(0, dims.notchHeight + 0.02, 0);
   basePlate.castShadow = true;
   basePlate.receiveShadow = true;
   group.add(basePlate);
@@ -500,7 +573,7 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   });
   materials.push(soilMat);
 
-  const soilGeo = createSoilSurfaceGeometry();
+  const soilGeo = createSoilSurfaceGeometry(dims);
   geometries.push(soilGeo);
   const soilMesh = new THREE.Mesh(soilGeo, soilMat);
   soilMesh.name = 'SoilSurface';
@@ -508,7 +581,7 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   group.add(soilMesh);
 
   // 3D scattered akadama, pumice, perlite & bark granules on top of the soil
-  const pebbleGeo = new THREE.DodecahedronGeometry(0.032, 0);
+  const pebbleGeo = new THREE.DodecahedronGeometry(0.032 * dims.pebbleScale, 0);
   geometries.push(pebbleGeo);
   const pebbleMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
@@ -517,13 +590,16 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   });
   materials.push(pebbleMat);
 
-  const PEBBLE_COUNT = 135;
+  const PEBBLE_COUNT = dims.pebbleCount;
   const pebbleInst = new THREE.InstancedMesh(pebbleGeo, pebbleMat, PEBBLE_COUNT);
   pebbleInst.name = 'SoilGranules';
   pebbleInst.receiveShadow = true;
   pebbleInst.castShadow = false;
 
-  const rng = mulberry32(99812);
+  const soilHalf = dims.topHalf - dims.rimThickness * 1.18;
+  const scatterHalf = soilHalf * 0.89;
+  const scaleRatio = soilHalf / 1.28;
+  const rng = mulberry32(size === 'sixGo' ? 66412 : 99812);
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   const palette = [
@@ -535,11 +611,11 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   ];
 
   for (let i = 0; i < PEBBLE_COUNT; i++) {
-    const px = (rng() * 2 - 1) * 1.14;
-    const pz = (rng() * 2 - 1) * 1.14;
-    const rad = Math.hypot(px, pz) / 1.28;
-    const mound = Math.max(0, 1 - rad * rad) * 0.095;
-    const py = SOIL_SURFACE_Y + mound + 0.012;
+    const px = (rng() * 2 - 1) * scatterHalf;
+    const pz = (rng() * 2 - 1) * scatterHalf;
+    const rad = Math.hypot(px, pz) / soilHalf;
+    const mound = Math.max(0, 1 - rad * rad) * 0.095 * scaleRatio;
+    const py = dims.soilSurfaceY + mound + 0.01 * dims.pebbleScale;
 
     dummy.position.set(px, py, pz);
     dummy.rotation.set(rng() * Math.PI, rng() * Math.PI, rng() * Math.PI);
@@ -559,7 +635,7 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   group.add(pebbleInst);
 
   // Subtle ground shadow-catcher plane at y = 0 so the pot rests convincingly on the studio floor
-  const shadowGeo = new THREE.CircleGeometry(7.2, 48);
+  const shadowGeo = new THREE.CircleGeometry(dims.shadowRadius, 48);
   shadowGeo.rotateX(-Math.PI / 2);
   geometries.push(shadowGeo);
   const shadowMat = new THREE.ShadowMaterial({
@@ -584,6 +660,14 @@ export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
   };
 }
 
+export function buildTenGoSquarePot(maxAnisotropy = 8): PotAssembly {
+  return buildSquareDeepPot('tenGo', maxAnisotropy);
+}
+
+export function buildSixGoSquarePot(maxAnisotropy = 8): PotAssembly {
+  return buildSquareDeepPot('sixGo', maxAnisotropy);
+}
+
 /**
  * Computes the radius of the white gothic obelisk at height `y` above ground (`y >= SOIL_SURFACE_Y`).
  * Exported so climbing canes in `pottedBuilder.ts` can spiral tightly along the exact obelisk surface!
@@ -603,26 +687,153 @@ export function getObeliskRadiusAtY(y: number): number {
 }
 
 /**
- * Builds the classic white powder-coated iron gothic obelisk (matched to user's reference photo):
- * - 6 slender vertical rods rising from the soil, arching into a pointed gothic spire
- * - 5 horizontal support rings
+ * Creates procedural hammered wrought-iron (鍛鉄 / ロートアイアン) textures:
+ * - Deep matte charcoal-graphite iron with subtle warm antique bronze patina variation
+ * - Fine forged hammer-tone & powder-coated micro-grain bump
+ * - Satin-matte metallic roughness (0.42..0.64) so edges catch a quiet, authentic iron sheen
+ */
+function createWroughtIronTextures(maxAnisotropy: number): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+  dispose: () => void;
+} {
+  const size = 512;
+  const rng = mulberry32(41907);
+
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const cCtx = colorCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d')!;
+
+  // Rich forged charcoal-iron base (deep enough to frame white/lilac blooms, light enough to read iron detail)
+  cCtx.fillStyle = '#2d2d30';
+  cCtx.fillRect(0, 0, size, size);
+
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+
+  rCtx.fillStyle = '#868686'; // ~0.52 satin-matte forged iron
+  rCtx.fillRect(0, 0, size, size);
+
+  // Subtle hammered dimples & warm graphite/bronze patina clouds
+  for (let i = 0; i < 420; i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const rad = 10 + rng() * 34;
+    const pick = rng();
+    const alpha = 0.04 + rng() * 0.06;
+
+    if (pick < 0.45) {
+      // Soft graphite metallic lift
+      cCtx.fillStyle = `rgba(68, 70, 76, ${alpha})`;
+    } else if (pick < 0.78) {
+      // Deep forge shadow
+      cCtx.fillStyle = `rgba(22, 22, 25, ${alpha})`;
+    } else {
+      // Whisper of antique dark-bronze iron warmth
+      cCtx.fillStyle = `rgba(66, 56, 48, ${alpha * 0.85})`;
+    }
+    cCtx.beginPath();
+    cCtx.arc(x, y, rad, 0, Math.PI * 2);
+    cCtx.fill();
+
+    // Gentle hammered surface variation in bump & roughness
+    const bv = Math.floor(110 + rng() * 36);
+    bCtx.fillStyle = `rgba(${bv},${bv},${bv},0.16)`;
+    bCtx.beginPath();
+    bCtx.arc(x, y, rad * 0.85, 0, Math.PI * 2);
+    bCtx.fill();
+
+    const rv = Math.floor(108 + rng() * 52);
+    rCtx.fillStyle = `rgba(${rv},${rv},${rv},0.2)`;
+    rCtx.beginPath();
+    rCtx.arc(x, y, rad, 0, Math.PI * 2);
+    rCtx.fill();
+  }
+
+  // Fine forged iron sand-cast micro-grain
+  for (let i = 0; i < 3600; i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const w = 1 + rng() * 2.5;
+    const v = Math.floor(104 + rng() * 48);
+    bCtx.fillStyle = `rgb(${v},${v},${v})`;
+    bCtx.fillRect(x, y, w, w);
+
+    const rv = Math.floor(112 + rng() * 54);
+    rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+    rCtx.fillRect(x, y, w + 1, w + 1);
+  }
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 6);
+  map.anisotropy = maxAnisotropy;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2, 6);
+  bumpMap.anisotropy = maxAnisotropy;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(2, 6);
+  roughnessMap.anisotropy = maxAnisotropy;
+
+  return {
+    map,
+    bumpMap,
+    roughnessMap,
+    dispose: () => {
+      map.dispose();
+      bumpMap.dispose();
+      roughnessMap.dispose();
+    },
+  };
+}
+
+/**
+ * Builds the antique wrought-iron (ロートアイアン / 鍛鉄調) gothic obelisk:
+ * - 6 slender vertical forged iron rods rising from the soil, arching into a pointed gothic spire
+ * - 5 horizontal forged support rings
  * - Turned decorative gothic fleur-de-lis / spear finial at the apex
  */
-export function buildWhiteGothicObelisk(): PotAssembly {
+export function buildGothicIronObelisk(maxAnisotropy = 8): PotAssembly {
   const group = new THREE.Group();
-  group.name = 'WhiteGothicObelisk';
+  group.name = 'GothicIronObelisk';
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
 
-  const whiteIronMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#f4f2ec'),
-    roughness: 0.34,
-    metalness: 0.14,
-    clearcoat: 0.25,
-    clearcoatRoughness: 0.32,
+  const ironTex = createWroughtIronTextures(maxAnisotropy);
+  const wroughtIronMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#ffffff'),
+    map: ironTex.map,
+    bumpMap: ironTex.bumpMap,
+    bumpScale: 0.012,
+    roughnessMap: ironTex.roughnessMap,
+    roughness: 1.0,
+    metalness: 0.72,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.52,
+    reflectivity: 0.72,
   });
-  materials.push(whiteIronMat);
+  materials.push(wroughtIronMat);
 
   const ROD_COUNT = 6;
   const rodRadius = 0.042;
@@ -645,7 +856,7 @@ export function buildWhiteGothicObelisk(): PotAssembly {
     const curve = new THREE.CatmullRomCurve3(pts);
     const rodGeo = new THREE.TubeGeometry(curve, 36, rodRadius, 8, false);
     geometries.push(rodGeo);
-    const rodMesh = new THREE.Mesh(rodGeo, whiteIronMat);
+    const rodMesh = new THREE.Mesh(rodGeo, wroughtIronMat);
     rodMesh.name = `ObeliskRod_${i}`;
     rodMesh.castShadow = true;
     rodMesh.receiveShadow = true;
@@ -659,7 +870,7 @@ export function buildWhiteGothicObelisk(): PotAssembly {
     const ringGeo = new THREE.TorusGeometry(r, 0.036, 8, 40);
     ringGeo.rotateX(Math.PI / 2);
     geometries.push(ringGeo);
-    const ringMesh = new THREE.Mesh(ringGeo, whiteIronMat);
+    const ringMesh = new THREE.Mesh(ringGeo, wroughtIronMat);
     ringMesh.name = `ObeliskRing_${idx}`;
     ringMesh.position.y = ry;
     ringMesh.castShadow = true;
@@ -672,7 +883,7 @@ export function buildWhiteGothicObelisk(): PotAssembly {
   const upperCollarGeo = new THREE.TorusGeometry(getObeliskRadiusAtY(upperCollarY) + 0.015, 0.034, 8, 24);
   upperCollarGeo.rotateX(Math.PI / 2);
   geometries.push(upperCollarGeo);
-  const upperCollar = new THREE.Mesh(upperCollarGeo, whiteIronMat);
+  const upperCollar = new THREE.Mesh(upperCollarGeo, wroughtIronMat);
   upperCollar.position.y = upperCollarY;
   group.add(upperCollar);
 
@@ -693,7 +904,7 @@ export function buildWhiteGothicObelisk(): PotAssembly {
   const finialGeo = new THREE.LatheGeometry(finialProfile, 20);
   finialGeo.computeVertexNormals();
   geometries.push(finialGeo);
-  const finialMesh = new THREE.Mesh(finialGeo, whiteIronMat);
+  const finialMesh = new THREE.Mesh(finialGeo, wroughtIronMat);
   finialMesh.name = 'ObeliskFinial';
   finialMesh.position.y = OBELISK_APEX_Y - 0.04;
   finialMesh.castShadow = true;
@@ -719,7 +930,7 @@ export function buildWhiteGothicObelisk(): PotAssembly {
   geometries.push(wingGeo);
 
   for (let w = 0; w < 4; w++) {
-    const wing = new THREE.Mesh(wingGeo, whiteIronMat);
+    const wing = new THREE.Mesh(wingGeo, wroughtIronMat);
     wing.position.y = OBELISK_APEX_Y - 0.04;
     wing.rotation.y = (w / 4) * Math.PI * 2;
     wing.castShadow = true;
@@ -731,6 +942,11 @@ export function buildWhiteGothicObelisk(): PotAssembly {
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
+      ironTex.dispose();
     },
   };
+}
+
+export function buildWhiteGothicObelisk(maxAnisotropy = 8): PotAssembly {
+  return buildGothicIronObelisk(maxAnisotropy);
 }

@@ -15,10 +15,12 @@ html,
 body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: #0d0c0d;
   font-family: 'Noto Serif JP', Georgia, serif;
   -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
 }
 
 #canvas-container {
@@ -34,6 +36,8 @@ body {
   height: 100%;
   outline: none;
   cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #canvas-container canvas:active {
@@ -42,8 +46,9 @@ body {
 
 .title-overlay {
   position: fixed;
-  left: 28px;
-  bottom: 24px;
+  left: calc(28px + env(safe-area-inset-left));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  max-width: calc(100vw - 56px - env(safe-area-inset-left) - env(safe-area-inset-right));
   z-index: 10;
   pointer-events: none;
   user-select: none;
@@ -95,14 +100,14 @@ body {
 /* Top-left floating bar: mode toggle + cultivar selector */
 .top-left-bar {
   position: fixed;
-  top: 18px;
-  left: 22px;
+  top: calc(18px + env(safe-area-inset-top));
+  left: calc(22px + env(safe-area-inset-left));
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  max-width: calc(100vw - 330px);
+  max-width: calc(100vw - 330px - env(safe-area-inset-left) - env(safe-area-inset-right));
 }
 
 .mode-switcher,
@@ -140,7 +145,10 @@ body {
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
@@ -187,7 +195,10 @@ body {
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
@@ -244,12 +255,24 @@ body {
   background: radial-gradient(circle at 38% 38%, #a61428 0%, #4d050e 65%, #1d0206 100%);
 }
 
+.dot-sakuya {
+  background: radial-gradient(circle at 38% 38%, #f19ab8 0%, #f9cada 58%, #fef0f5 100%);
+}
+
+.dot-celestial {
+  background: radial-gradient(circle at 38% 38%, #a998c8 0%, #cfd0e2 56%, #dde6e8 100%);
+}
+
+.dot-lilienthal {
+  background: radial-gradient(circle at 38% 38%, #a86ec2 0%, #cfa4e0 56%, #ebd8f2 100%);
+}
+
 /* lil-gui refined dark glass theme */
 .lil-gui.root {
   position: fixed !important;
-  top: 18px !important;
-  right: 18px !important;
-  z-index: 20 !important;
+  top: calc(18px + env(safe-area-inset-top)) !important;
+  right: calc(18px + env(safe-area-inset-right)) !important;
+  z-index: 30 !important;
   --background-color: rgba(20, 18, 20, 0.78);
   --text-color: rgba(242, 236, 234, 0.92);
   --title-background-color: rgba(34, 24, 27, 0.88);
@@ -269,18 +292,30 @@ body {
   --width: 280px;
   --slider-knob-width: 2px;
   --widget-border-radius: 3px;
+  max-height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   overflow: hidden;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+  overscroll-behavior: contain;
 }
 
 .lil-gui.root > .title {
   letter-spacing: 0.08em;
   font-weight: 600;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lil-gui.root > .children {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .lil-gui .slider-fg {
@@ -303,39 +338,183 @@ body {
 }
 
 @media (max-width: 640px) {
-  .title-overlay {
-    left: 16px;
-    bottom: 16px;
+  .top-left-bar {
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    max-width: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
   }
 
-  .title-en {
-    font-size: 22px;
+  .mode-switcher,
+  .cultivar-switcher {
+    pointer-events: auto;
   }
 
-  .title-hint {
+  /* Row 1 left: compact mode pill sits cleanly beside collapsed lil-gui on Row 1 right */
+  .mode-switcher {
+    max-width: calc(100% - 146px);
+  }
+
+  /* Row 2: single-line horizontally scrollable cultivar pill rail */
+  .cultivar-switcher {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border-radius: 999px;
+    scroll-snap-type: x proximity;
+  }
+
+  .cultivar-switcher::-webkit-scrollbar {
     display: none;
   }
 
-  .lil-gui.root {
-    top: 64px !important;
-    right: 12px !important;
-    --width: 248px;
+  .mode-btn {
+    padding: 6px 10px;
+    font-size: 11px;
+    letter-spacing: 0.02em;
   }
 
+  .cultivar-btn {
+    padding: 6px 11px;
+    font-size: 11.5px;
+    gap: 6px;
+    scroll-snap-align: start;
+  }
+
+  /* Row 1 right: compact collapsed header pill; expands smoothly as scrollable overlay */
+  .lil-gui.root {
+    top: calc(10px + env(safe-area-inset-top)) !important;
+    right: calc(12px + env(safe-area-inset-right)) !important;
+    --width: min(272px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    --font-size: 12px;
+    --input-font-size: 12px;
+    --widget-height: 28px;
+    --title-height: 34px;
+    --padding: 7px;
+    --spacing: 6px;
+    --name-width: 42%;
+    border-radius: 12px;
+    max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .lil-gui.root.closed {
+    --width: 138px;
+    border-radius: 999px;
+  }
+
+  .lil-gui.root.closed > .title {
+    border-bottom: none;
+    letter-spacing: 0.03em;
+    font-size: 11px;
+    padding-right: 10px;
+  }
+
+  .title-overlay {
+    left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+
+  .title-en {
+    font-size: 21px;
+  }
+
+  .title-jp {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    line-height: 1.45;
+  }
+
+  .title-hint {
+    margin-top: 6px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (max-width: 360px) {
+  .mode-btn {
+    padding: 5px 8px;
+    font-size: 10.5px;
+  }
+
+  .mode-switcher {
+    max-width: calc(100% - 134px);
+  }
+
+  .lil-gui.root.closed {
+    --width: 126px;
+  }
+}
+
+/* Mobile landscape (short viewport height) */
+@media (max-height: 500px) and (min-width: 641px) {
   .top-left-bar {
-    top: 12px;
-    left: 12px;
-    max-width: calc(100vw - 24px);
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    max-width: calc(100vw - 178px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    flex-wrap: nowrap;
+    gap: 6px;
   }
 
   .cultivar-switcher {
-    flex-wrap: wrap;
-    border-radius: 16px;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .cultivar-switcher::-webkit-scrollbar {
+    display: none;
   }
 
   .mode-btn,
   .cultivar-btn {
     padding: 5px 10px;
     font-size: 11px;
+  }
+
+  .lil-gui.root {
+    top: calc(10px + env(safe-area-inset-top)) !important;
+    right: calc(12px + env(safe-area-inset-right)) !important;
+    --width: 248px;
+    --widget-height: 24px;
+    --title-height: 32px;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .lil-gui.root.closed {
+    --width: 144px;
+    border-radius: 999px;
+  }
+
+  .lil-gui.root.closed > .title {
+    border-bottom: none;
+  }
+
+  .title-overlay {
+    left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .title-en {
+    font-size: 19px;
+  }
+
+  .title-jp {
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .title-hint {
+    display: none;
   }
 }
