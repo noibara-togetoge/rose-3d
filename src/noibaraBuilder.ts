@@ -1569,8 +1569,8 @@ export function buildNoibaraRose(
   panicleGroup.name = 'NoibaraPanicleGroup';
   group.add(panicleGroup);
 
-  // === Hero Single Blossom (centered cleanly at closeup / top focus!) ===
-  // Scale = 0.52 -> flower diameter ~1.10 units (vs leaflet length 1.32..1.52 units!)
+  // === Hero Single Blossom (true botanical 2.2 cm極小輪 scale vs full-size 7-leaflet foliage!) ===
+  // Scale = 0.30 -> flower diameter ~0.64 units (~2.2 cm at 1 cm = 0.29 u unified cut scale!)
   const heroHead = buildNoibaraFlowerHead(mats, {
     segsU: 30,
     segsV: 18,
@@ -1583,8 +1583,8 @@ export function buildNoibaraRose(
     lowPolyStamen: false,
     seedOffset: 0,
   });
-  heroHead.flowerHead.scale.setScalar(0.52);
-  heroHead.flowerHead.position.set(0.0, 0.78, 0.06);
+  heroHead.flowerHead.scale.setScalar(0.3);
+  heroHead.flowerHead.position.set(0.0, 0.62, 0.05);
   heroHead.flowerHead.rotation.set(0.24, 0.18, -0.05);
   heroHead.flowerHead.updateMatrix();
   panicleGroup.add(heroHead.flowerHead);
@@ -1634,75 +1634,75 @@ export function buildNoibaraRose(
     // Upper crown companions flanking the hero blossom
     {
       attachT: 0.08,
-      pos: new THREE.Vector3(-0.78, 0.88, -0.34),
+      pos: new THREE.Vector3(-0.54, 0.72, -0.24),
       dir: new THREE.Vector3(-0.42, 0.86, 0.28).normalize(),
-      scale: 0.47,
+      scale: 0.27,
       stageMode: 'open',
       seedOffset: 11,
     },
     {
       attachT: 0.09,
-      pos: new THREE.Vector3(0.76, 0.7, -0.42),
+      pos: new THREE.Vector3(0.52, 0.58, -0.28),
       dir: new THREE.Vector3(0.45, 0.84, 0.3).normalize(),
-      scale: 0.46,
+      scale: 0.27,
       stageMode: 'open',
       seedOffset: 22,
     },
     {
       attachT: 0.07,
-      pos: new THREE.Vector3(0.18, 1.12, -0.58),
+      pos: new THREE.Vector3(0.14, 0.86, -0.4),
       dir: new THREE.Vector3(0.16, 0.9, 0.4).normalize(),
-      scale: 0.44,
+      scale: 0.25,
       stageMode: 'cup',
       seedOffset: 33,
     },
     // Mid-panicle radiant white sprays (forking upward gracefully at acute botanical angles!)
     {
       attachT: 0.16,
-      pos: new THREE.Vector3(-1.02, 0.28, 0.36),
+      pos: new THREE.Vector3(-0.7, 0.3, 0.26),
       dir: new THREE.Vector3(-0.56, 0.72, 0.4).normalize(),
-      scale: 0.48,
+      scale: 0.28,
       stageMode: 'open',
       seedOffset: 44,
     },
     {
       attachT: 0.17,
-      pos: new THREE.Vector3(0.96, 0.26, 0.4),
+      pos: new THREE.Vector3(0.66, 0.28, 0.28),
       dir: new THREE.Vector3(0.54, 0.74, 0.4).normalize(),
-      scale: 0.48,
+      scale: 0.28,
       stageMode: 'open',
       seedOffset: 55,
     },
     {
       attachT: 0.14,
-      pos: new THREE.Vector3(-0.36, 0.56, -0.94),
+      pos: new THREE.Vector3(-0.26, 0.48, -0.64),
       dir: new THREE.Vector3(-0.22, 0.84, -0.5).normalize(),
-      scale: 0.46,
+      scale: 0.26,
       stageMode: 'open',
       seedOffset: 66,
     },
     {
       attachT: 0.19,
-      pos: new THREE.Vector3(0.48, 0.06, -0.86),
+      pos: new THREE.Vector3(0.34, 0.12, -0.58),
       dir: new THREE.Vector3(0.36, 0.76, -0.54).normalize(),
-      scale: 0.44,
+      scale: 0.25,
       stageMode: 'cup',
       seedOffset: 77,
     },
     // Lower panicle dainty opening cups & tight pointed ovoid buds (showing botanical progression!)
     {
       attachT: 0.22,
-      pos: new THREE.Vector3(-0.62, -0.14, 0.9),
+      pos: new THREE.Vector3(-0.44, -0.02, 0.62),
       dir: new THREE.Vector3(-0.42, 0.68, 0.6).normalize(),
-      scale: 0.42,
+      scale: 0.24,
       stageMode: 'bud',
       seedOffset: 88,
     },
     {
       attachT: 0.23,
-      pos: new THREE.Vector3(0.68, -0.12, 0.94),
+      pos: new THREE.Vector3(0.48, 0.0, 0.64),
       dir: new THREE.Vector3(0.44, 0.66, 0.6).normalize(),
-      scale: 0.43,
+      scale: 0.25,
       stageMode: 'bud',
       seedOffset: 99,
     },

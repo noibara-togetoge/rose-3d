@@ -17,6 +17,11 @@ import { createCelestialPottedKit } from './celestialBuilder';
 import { createLilienthalPottedKit } from './lilienthalBuilder';
 import { createPierreDeRonsardPottedKit } from './pierreDeRonsardBuilder';
 import { createNoibaraPottedKit } from './noibaraBuilder';
+import {
+  createHamanasuNeedlePrickleGeometry,
+  createHamanasuPottedKit,
+} from './hamanasuBuilder';
+import { createSilkRoadPottedKit } from './silkRoadBuilder';
 import type { RoseAssembly } from './roseBuilder';
 
 export type PottedCultivarKey =
@@ -28,7 +33,9 @@ export type PottedCultivarKey =
   | 'celestial'
   | 'lilienthal'
   | 'pierreDeRonsard'
-  | 'noibara';
+  | 'noibara'
+  | 'hamanasu'
+  | 'silkRoad';
 
 export interface PottedRoseAssembly extends RoseAssembly {
   /** World-space focus point of a hero bloom/cluster for the closeup camera preset. */
@@ -85,7 +92,7 @@ interface CompoundLeafPlacement {
   pitch: number;
   roll: number;
   scale: number;
-  leaflets: 3 | 5 | 7;
+  leaflets: 3 | 5 | 7 | 9;
   variantSeed: number;
 }
 
@@ -290,6 +297,220 @@ function createPottedLeafletGeometry(
   return geo;
 }
 
+/**
+ * Creates a broad, rounded-elliptic quilted rugose leaflet geometry for potted Rosa rugosa
+ * (ハマナス特有の丸みのある厚葉と深く沈んだ側脈によるちりめんじわ).
+ */
+function createRugosePottedLeafletGeometry(
+  length: number,
+  width: number,
+  droop: number,
+  cup: number,
+  twist: number
+): THREE.BufferGeometry {
+  const segsU = 8;
+  const segsV = 12;
+  const cols = segsU + 1;
+  const rows = segsV + 1;
+  const vertCount = cols * rows;
+
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices: number[] = [];
+
+  for (let j = 0; j < rows; j++) {
+    const v = j / segsV;
+    const baseProfile = Math.pow(Math.sin(Math.pow(v, 0.84) * Math.PI), 0.64);
+    const tipRound = 1 - Math.pow(v, 4.4) * 0.12;
+    const teeth = 1 + Math.sin(v * Math.PI * 11.0) * 0.045 * Math.sin(v * Math.PI);
+    const halfW = width * 0.5 * baseProfile * tipRound * teeth;
+
+    const spineZ = v * length;
+    const spineY = Math.sin(v * Math.PI) * 0.055 * length - Math.pow(v, 1.85) * droop * length;
+
+    for (let i = 0; i < cols; i++) {
+      const u = i / segsU;
+      const s = u * 2 - 1;
+      const absS = Math.abs(s);
+
+      const xRaw = s * halfW;
+      const vCupY = Math.pow(absS, 1.25) * cup * halfW;
+      const recurvedEdge = -Math.pow(absS, 2.3) * 0.08 * width * Math.sin(v * Math.PI);
+      const twistY = s * Math.sin(v * Math.PI) * twist * halfW;
+
+      // Quilted rugose surface pillows between deeply incised lateral veins
+      const curveOffset = Math.pow(absS, 1.24) * 0.25;
+      const veinPhase = (v - curveOffset) * 10.6 * Math.PI * 2;
+      const latMask = Math.sin(v * Math.PI) * Math.min(1, absS * 4.5);
+      const rugoseWave = -Math.cos(veinPhase) * 0.022 * width * latMask;
+
+      const idx = j * cols + i;
+      positions[idx * 3] = xRaw;
+      positions[idx * 3 + 1] = spineY + vCupY + recurvedEdge + twistY + rugoseWave;
+      positions[idx * 3 + 2] = spineZ;
+
+      uvs[idx * 2] = u;
+      uvs[idx * 2 + 1] = v;
+    }
+  }
+
+  for (let j = 0; j < segsV; j++) {
+    for (let i = 0; i < segsU; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Creates a charmingly rounded orbicular-ovate leaflet geometry for potted Rosa Orientis
+ * Progressio 'Silk Road' (シルクロード特有のコロンと丸っこい小葉!).
+ */
+function createRoundedPottedLeafletGeometry(
+  length: number,
+  width: number,
+  droop: number,
+  cup: number,
+  twist: number
+): THREE.BufferGeometry {
+  const segsU = 6;
+  const segsV = 8;
+  const cols = segsU + 1;
+  const rows = segsV + 1;
+  const vertCount = cols * rows;
+
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices: number[] = [];
+
+  for (let j = 0; j < rows; j++) {
+    const v = j / segsV;
+    // Full circular-oval cheeks and a soft rounded apex (no spear-pointed tip!)
+    const circleArc = Math.pow(Math.sin(Math.pow(v, 0.92) * Math.PI), 0.52);
+    const softApex = 1 - Math.pow(Math.max(0, (v - 0.88) / 0.12), 2.0) * 0.08;
+    const teeth = 1 + Math.sin(v * Math.PI * 10.0) * 0.032 * Math.sin(v * Math.PI);
+    const halfW = width * 0.5 * circleArc * softApex * teeth;
+
+    const spineZ = v * length;
+    const spineY = Math.sin(v * Math.PI) * 0.055 * length - Math.pow(v, 1.85) * droop * 0.72 * length;
+
+    for (let i = 0; i < cols; i++) {
+      const u = i / segsU;
+      const s = u * 2 - 1;
+      const absS = Math.abs(s);
+
+      const xRaw = s * halfW;
+      const vCupY = Math.pow(absS, 1.35) * cup * 0.85 * halfW;
+      const marginRoll = -Math.pow(absS, 2.3) * 0.055 * width * Math.sin(v * Math.PI);
+      const twistY = s * Math.sin(v * Math.PI) * twist * halfW;
+
+      const idx = j * cols + i;
+      positions[idx * 3] = xRaw;
+      positions[idx * 3 + 1] = spineY + vCupY + marginRoll + twistY;
+      positions[idx * 3 + 2] = spineZ;
+
+      uvs[idx * 2] = u;
+      uvs[idx * 2 + 1] = v;
+    }
+  }
+
+  for (let j = 0; j < segsV; j++) {
+    for (let i = 0; i < segsU; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Creates a slender, finely tapered acuminate leaflet geometry for miniature roses (木花姫さくや)
+ * and wild Rosa multiflora (ノイバラ) — distinctly narrower and more delicate than standard rose leaves!
+ */
+function createSlenderPottedLeafletGeometry(
+  length: number,
+  width: number,
+  droop: number,
+  cup: number,
+  twist: number
+): THREE.BufferGeometry {
+  const segsU = 5;
+  const segsV = 8;
+  const cols = segsU + 1;
+  const rows = segsV + 1;
+  const vertCount = cols * rows;
+
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices: number[] = [];
+
+  for (let j = 0; j < rows; j++) {
+    const v = j / segsV;
+    // Slender lanceolate-elliptic outline tapering cleanly to a crisp acuminate point
+    const baseProfile = Math.pow(Math.sin(Math.pow(v, 0.78) * Math.PI), 0.86);
+    const tipTaper = 1 - Math.pow(Math.max(0, (v - 0.55) / 0.45), 1.85) * 0.34;
+    const teeth = 1 + Math.sin(v * Math.PI * 15.0) * 0.085 * Math.sin(v * Math.PI);
+    const halfW = width * 0.5 * baseProfile * tipTaper * teeth;
+
+    const spineZ = v * length;
+    const spineY = Math.sin(v * Math.PI) * 0.05 * length - Math.pow(v, 1.9) * droop * length;
+
+    for (let i = 0; i < cols; i++) {
+      const u = i / segsU;
+      const s = u * 2 - 1;
+      const absS = Math.abs(s);
+
+      const xRaw = s * halfW;
+      const vCupY = Math.pow(absS, 1.35) * cup * halfW;
+      const twistY = s * Math.sin(v * Math.PI) * twist * halfW;
+
+      const idx = j * cols + i;
+      positions[idx * 3] = xRaw;
+      positions[idx * 3 + 1] = spineY + vCupY + twistY;
+      positions[idx * 3 + 2] = spineZ;
+
+      uvs[idx * 2] = u;
+      uvs[idx * 2 + 1] = v;
+    }
+  }
+
+  for (let j = 0; j < segsV; j++) {
+    for (let i = 0; i < segsU; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /** Creates a slender curved rose prickle (thorn) geometry for instancing. */
 function createPottedThornGeometry(): THREE.BufferGeometry {
   const segsU = 6;
@@ -306,6 +527,53 @@ function createPottedThornGeometry(): THREE.BufferGeometry {
     const radZ = 0.018 * radiusFactor;
     const cx = v * 0.088;
     const cy = -Math.pow(v, 2.0) * 0.056;
+
+    for (let i = 0; i < cols; i++) {
+      const a = (i / segsU) * Math.PI * 2;
+      const idx = j * cols + i;
+      positions[idx * 3] = cx;
+      positions[idx * 3 + 1] = cy + Math.sin(a) * radY;
+      positions[idx * 3 + 2] = Math.cos(a) * radZ;
+    }
+  }
+
+  for (let j = 0; j < segsV; j++) {
+    for (let i = 0; i < segsU; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Creates a bold, broad-based, fiercely hooked wild-rose prickle geometry for Rosa multiflora
+ * (ノイバラの野性味あふれる大きく鋭い鉤トゲ!).
+ */
+function createWildHookedThornGeometry(): THREE.BufferGeometry {
+  const segsU = 7;
+  const segsV = 8;
+  const cols = segsU + 1;
+  const rows = segsV + 1;
+  const positions = new Float32Array(cols * rows * 3);
+  const indices: number[] = [];
+
+  for (let j = 0; j < rows; j++) {
+    const v = j / segsV;
+    // Sharp, curved wild-rose claw tapering cleanly from a firm base into a fierce hooked tip
+    const radiusFactor = Math.pow(1 - v, 1.32);
+    const radY = 0.044 * radiusFactor * (1 + Math.exp(-v * 5.0) * 0.35);
+    const radZ = 0.017 * radiusFactor;
+    const cx = v * 0.14;
+    const cy = -Math.pow(v, 2.05) * 0.105;
 
     for (let i = 0; i < cols; i++) {
       const a = (i / segsU) * Math.PI * 2;
@@ -388,7 +656,7 @@ function populateShootNodes(
   startDist: number,
   endMargin: number,
   leafScale: number,
-  maxLeaflets: 3 | 5 | 7,
+  maxLeaflets: 3 | 5 | 7 | 9,
   rng: () => number,
   leaves: CompoundLeafPlacement[],
   thorns: ThornPlacement[],
@@ -429,10 +697,12 @@ function populateShootNodes(
     outDir.normalize();
 
     const isUpper = t > 0.72;
-    const leaflets: 3 | 5 | 7 = isUpper
-      ? maxLeaflets === 7
-        ? 5
-        : 3
+    const leaflets: 3 | 5 | 7 | 9 = isUpper
+      ? maxLeaflets === 9
+        ? 7
+        : maxLeaflets === 7
+          ? 5
+          : 3
       : maxLeaflets;
     const sizeMod = lerp(1.08, 0.8, t) * (0.9 + rng() * 0.22);
 
@@ -617,6 +887,8 @@ interface GeneratedPlantArchitecture {
   totalHeight: number;
   leafBaseLen: number;
   leafBaseWidth: number;
+  thornStyle?: 'hooked' | 'needle' | 'wildHooked';
+  leafStyle?: 'standard' | 'rugose' | 'rounded' | 'slender';
 }
 
 /**
@@ -709,7 +981,7 @@ function generateApricotChiffonArchitecture(): GeneratedPlantArchitecture {
       caneCurve,
       rTop,
       spec.clusters[0],
-      0.325,
+      0.265,
       0.34,
       youngShootCol,
       pedicelCol,
@@ -765,7 +1037,7 @@ function generateApricotChiffonArchitecture(): GeneratedPlantArchitecture {
         subCurve,
         0.03,
         spec.clusters[1],
-        0.305,
+        0.25,
         0.38,
         youngShootCol,
         pedicelCol,
@@ -852,11 +1124,11 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
   const bronzeShootCol = new THREE.Color('#f4ccc0'); // Meilland bronze-reddish upper shoot tint!
 
   const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.36, 0);
-  const leafScale = 1.18; // bold broad glossy Meilland HT foliage!
+  const leafScale = 0.96; // refined Meilland HT foliage proportional to calibrated 10 cm blooms!
 
   // Realistic winter-pruned Y-forked HT framework:
-  // 2 inner/central proud canes + 4 surrounding upright canes -> ZERO hollow V-gap,
-  // strong architectural stance, 9 proud solitary exhibition blooms at staggered heights!
+  // 2 inner/central proud canes + 4 surrounding upright canes -> graceful tapered stems
+  // tapering cleanly into slender peduncles beneath 9 proud solitary exhibition blooms!
   const primaryCanes: {
     az: number;
     baseTilt: number;
@@ -868,45 +1140,45 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
     // Inner hero exhibition canes (fill center crown proudly!)
     {
       az: 0.55,
-      baseTilt: 0.08,
-      mainHeight: 10.6,
+      baseTilt: 0.09,
+      mainHeight: 8.6,
       stage: 3,
       hero: true,
-      sideStem: { azOffset: -1.15, forkT: 0.32, len: 5.9, stage: 2, leanOut: 0.38 },
+      sideStem: { azOffset: -1.15, forkT: 0.32, len: 4.8, stage: 2, leanOut: 0.38 },
     },
     {
       az: 3.65,
-      baseTilt: 0.11,
-      mainHeight: 10.1,
+      baseTilt: 0.12,
+      mainHeight: 8.2,
       stage: 3,
     },
     // Outer strong upright HT canes (gentle organic S-curve, never ruler-straight!)
     {
       az: 0.12,
       baseTilt: 0.25,
-      mainHeight: 9.5,
+      mainHeight: 7.8,
       stage: 3,
-      sideStem: { azOffset: -0.58, forkT: 0.34, len: 5.0, stage: 2, leanOut: 0.44 },
+      sideStem: { azOffset: -0.58, forkT: 0.34, len: 4.1, stage: 2, leanOut: 0.44 },
     },
     {
       az: 1.68,
       baseTilt: 0.28,
-      mainHeight: 9.0,
+      mainHeight: 7.4,
       stage: 2,
-      sideStem: { azOffset: 0.56, forkT: 0.36, len: 4.5, stage: 1, leanOut: 0.42 },
+      sideStem: { azOffset: 0.56, forkT: 0.36, len: 3.7, stage: 1, leanOut: 0.42 },
     },
     {
       az: 3.12,
       baseTilt: 0.24,
-      mainHeight: 9.8,
+      mainHeight: 8.0,
       stage: 3,
     },
     {
       az: 4.78,
       baseTilt: 0.27,
-      mainHeight: 9.2,
+      mainHeight: 7.5,
       stage: 3,
-      sideStem: { azOffset: 0.52, forkT: 0.35, len: 4.2, stage: 0, leanOut: 0.45 }, // sculptural pointed HT bud!
+      sideStem: { azOffset: 0.52, forkT: 0.35, len: 3.5, stage: 0, leanOut: 0.45 }, // sculptural pointed HT bud!
     },
   ];
 
@@ -915,16 +1187,16 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
     const dz = Math.sin(spec.az);
     const perpX = -dz;
     const perpZ = dx;
-    const sway = (idx % 2 === 0 ? 1 : -1) * (0.24 + rng() * 0.18);
+    const sway = (idx % 2 === 0 ? 1 : -1) * (0.22 + rng() * 0.16);
 
     const spread = Math.sin(spec.baseTilt) * spec.mainHeight;
     const h = Math.cos(spec.baseTilt) * spec.mainHeight;
 
-    // Realistic woody lower winter-pruned trunk -> nodal slight kink -> proud curved flowering stem
-    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.15, -0.05, dz * 0.15));
+    // Realistic woody lower winter-pruned trunk -> nodal slight kink -> slender tapered flowering neck
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.14, -0.05, dz * 0.14));
     const p1 = p0
       .clone()
-      .add(new THREE.Vector3(dx * spread * 0.55 + perpX * sway * 0.4, h * 0.3, dz * spread * 0.55 + perpZ * sway * 0.4));
+      .add(new THREE.Vector3(dx * spread * 0.54 + perpX * sway * 0.4, h * 0.3, dz * spread * 0.54 + perpZ * sway * 0.4));
     const p2 = p0
       .clone()
       .add(new THREE.Vector3(dx * spread * 0.84 - perpX * sway * 0.25, h * 0.66, dz * spread * 0.84 - perpZ * sway * 0.25));
@@ -933,8 +1205,8 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
       .add(new THREE.Vector3(dx * spread * 0.96, h * 1.0, dz * spread * 0.96));
 
     const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
-    const rBase = 0.115 + rng() * 0.018; // visibly thickest woody HT canes!
-    const rTop = 0.056; // thick firm HT peduncle!
+    const rBase = 0.076 + rng() * 0.011; // sturdy woody base tapering gracefully into a slender HT neck!
+    const rTop = 0.024; // slender natural peduncle matching the flower receptacle!
 
     tubes.push({
       curve: caneCurve,
@@ -946,24 +1218,37 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
       colorEnd: htStemCol,
     });
 
-    // Long HT internodes (~0.88 units = ~8.8 cm — clearly longer than FL's 4.6 cm!)
-    // Foliage climbs cleanly right up near the flower neck (`endMargin = 0.42`)!
+    // Natural HT internodes climbing cleanly right up to the upper neck beneath the flower!
     populateShootNodes(
       caneCurve,
       rBase,
       rTop,
-      0.86,
-      0.75,
-      0.42,
+      0.66,
+      0.6,
+      0.24,
       leafScale,
       5,
       rng,
       leaves,
       thorns,
-      0.72,
+      0.64,
       idx * 1.9,
-      0.46
+      0.46,
+      0.86
     );
+
+    // Delicate 3-leaflet collar leaf framing the flower neck gracefully
+    const neckPt = caneCurve.getPoint(0.92);
+    const neckOut = new THREE.Vector3(dx, 0, dz).normalize();
+    leaves.push({
+      pos: neckPt.clone().addScaledVector(neckOut, rTop * 0.9),
+      outDir: neckOut,
+      pitch: -0.22,
+      roll: (rng() - 0.5) * 0.18,
+      scale: leafScale * 0.72,
+      leaflets: 3,
+      variantSeed: Math.floor(rng() * 10000),
+    });
 
     // STRICTLY SOLITARY GRAND EXHIBITION BLOOM (一輪咲き!)
     const tipTan = caneCurve.getTangent(1).normalize();
@@ -976,7 +1261,7 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
     flowers.push({
       pos: p3.clone(),
       dir: bloomDir,
-      scale: 0.46 + rng() * 0.035, // ~10 cm grand HT exhibition bloom!
+      scale: 0.34 + rng() * 0.025, // ~10 cm grand HT exhibition bloom (calibrated 10 cm = 1.12 u!)
       stage: spec.stage,
       spin: rng() * Math.PI * 2,
       isHero: spec.hero,
@@ -1001,8 +1286,8 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
 
       tubes.push({
         curve: sideCurve,
-        rStart: 0.072,
-        rEnd: 0.05,
+        rStart: 0.046,
+        rEnd: 0.021,
         tubularSegs: 16,
         radialSegs: 9,
         colorStart: midCaneCol,
@@ -1011,20 +1296,33 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
 
       populateShootNodes(
         sideCurve,
-        0.072,
-        0.05,
-        0.8,
-        0.42,
-        0.38,
-        leafScale * 0.95,
+        0.046,
+        0.021,
+        0.62,
+        0.34,
+        0.22,
+        leafScale * 0.92,
         5,
         rng,
         leaves,
         thorns,
-        0.65,
+        0.56,
         idx * 2.8 + 0.7,
-        0.48
+        0.48,
+        0.82
       );
+
+      const sNeckPt = sideCurve.getPoint(0.9);
+      const sNeckOut = new THREE.Vector3(sx, 0, sz).normalize();
+      leaves.push({
+        pos: sNeckPt.clone().addScaledVector(sNeckOut, 0.02),
+        outDir: sNeckOut,
+        pitch: -0.24,
+        roll: (rng() - 0.5) * 0.18,
+        scale: leafScale * 0.68,
+        leaflets: 3,
+        variantSeed: Math.floor(rng() * 10000),
+      });
 
       const sTan = sideCurve.getTangent(1).normalize();
       const sDir = sTan
@@ -1035,7 +1333,7 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
       flowers.push({
         pos: s2.clone(),
         dir: sDir,
-        scale: spec.sideStem.stage === 0 ? 0.39 : 0.44 + rng() * 0.03,
+        scale: spec.sideStem.stage === 0 ? 0.29 : 0.33 + rng() * 0.02,
         stage: spec.sideStem.stage,
         spin: rng() * Math.PI * 2,
       });
@@ -1048,7 +1346,7 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
       const vAz = spec.az + (v === 0 ? 0.72 : -0.88) * (idx % 2 === 0 ? 1 : -1);
       const vx = Math.cos(vAz);
       const vz = Math.sin(vAz);
-      const vLen = v === 0 ? 2.2 : 1.85;
+      const vLen = v === 0 ? 1.85 : 1.55;
       const vegCurve = new THREE.CatmullRomCurve3([
         lowPt,
         lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.46, vLen * 0.56, vz * vLen * 0.46)),
@@ -1056,8 +1354,8 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
       ]);
       tubes.push({
         curve: vegCurve,
-        rStart: 0.056,
-        rEnd: 0.028,
+        rStart: 0.038,
+        rEnd: 0.018,
         tubularSegs: 10,
         radialSegs: 7,
         colorStart: midCaneCol,
@@ -1065,19 +1363,20 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
       });
       populateShootNodes(
         vegCurve,
-        0.056,
-        0.028,
-        0.62,
-        0.22,
-        0.12,
-        leafScale * 0.9,
+        0.038,
+        0.018,
+        0.54,
+        0.2,
+        0.1,
+        leafScale * 0.88,
         5,
         rng,
         leaves,
         thorns,
-        0.38,
+        0.34,
         idx * 3.3 + v * 2.1,
-        0.45
+        0.45,
+        0.78
       );
     }
   });
@@ -1089,12 +1388,12 @@ function generateEnchantedPeaceArchitecture(): GeneratedPlantArchitecture {
     thorns,
     ties: [],
     potSize: 'tenGo',
-    crownScale: 1.0,
-    rachisRadiusScale: 1.0,
+    crownScale: 0.92,
+    rachisRadiusScale: 0.84,
     usesObelisk: false,
-    totalHeight: 14.8,
-    leafBaseLen: 0.96,
-    leafBaseWidth: 0.62,
+    totalHeight: 12.8,
+    leafBaseLen: 0.78,
+    leafBaseWidth: 0.48,
   };
 }
 
@@ -1115,16 +1414,17 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
   const pedicelCol = new THREE.Color('#e8b8b2'); // dark-crimson rose reddish upper pedicel flush
 
   const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
-  const leafScale = 1.0;
+  const leafScale = 0.84;
 
-  // 2 inner upright canes + 4 outer tidy upright canes -> full, narrow upright FL bush (ZERO hollow center!)
+  // Compact upright Floribunda framework so the calibrated 7-8 cm dark-velvet blooms
+  // read generously and prominently across the whole bush silhouette!
   const caneSpecs = [
-    { az: 0.6, tilt: 0.08, len: 8.6, mainCluster: 4, sideBloom: 2, hero: true },
-    { az: 3.7, tilt: 0.12, len: 8.2, mainCluster: 4, sideBloom: 0, hero: false },
-    { az: 0.15, tilt: 0.25, len: 7.7, mainCluster: 3, sideBloom: 2, hero: false },
-    { az: 1.72, tilt: 0.29, len: 7.3, mainCluster: 3, sideBloom: 1, hero: false },
-    { az: 3.22, tilt: 0.24, len: 7.9, mainCluster: 4, sideBloom: 1, hero: false },
-    { az: 4.82, tilt: 0.28, len: 7.4, mainCluster: 3, sideBloom: 2, hero: false },
+    { az: 0.6, tilt: 0.08, len: 6.3, mainCluster: 4, sideBloom: 2, hero: true },
+    { az: 3.7, tilt: 0.12, len: 6.0, mainCluster: 4, sideBloom: 0, hero: false },
+    { az: 0.15, tilt: 0.24, len: 5.7, mainCluster: 4, sideBloom: 2, hero: false },
+    { az: 1.72, tilt: 0.28, len: 5.4, mainCluster: 3, sideBloom: 2, hero: false },
+    { az: 3.22, tilt: 0.23, len: 5.8, mainCluster: 4, sideBloom: 2, hero: false },
+    { az: 4.82, tilt: 0.27, len: 5.5, mainCluster: 3, sideBloom: 2, hero: false },
   ];
 
   caneSpecs.forEach((spec, idx) => {
@@ -1132,12 +1432,12 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
     const dz = Math.sin(spec.az);
     const perpX = -dz;
     const perpZ = dx;
-    const sway = (idx % 2 === 0 ? 1 : -1) * 0.2;
+    const sway = (idx % 2 === 0 ? 1 : -1) * 0.18;
 
     const rOut = Math.sin(spec.tilt) * spec.len;
     const hUp = Math.cos(spec.tilt) * spec.len;
 
-    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.13, -0.04, dz * 0.13));
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.12, -0.04, dz * 0.12));
     const p1 = p0
       .clone()
       .add(new THREE.Vector3(dx * rOut * 0.46 + perpX * sway * 0.4, hUp * 0.36, dz * rOut * 0.46 + perpZ * sway * 0.4));
@@ -1149,8 +1449,8 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
       .add(new THREE.Vector3(dx * rOut * 0.92, hUp * 1.0, dz * rOut * 0.92));
 
     const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
-    const rBase = 0.088 + rng() * 0.015;
-    const rTop = 0.042;
+    const rBase = 0.064 + rng() * 0.01;
+    const rTop = 0.025;
 
     tubes.push({
       curve: caneCurve,
@@ -1162,22 +1462,23 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
       colorEnd: youngShootCol,
     });
 
-    // Medium internodes (~0.62 units = ~6.2 cm)
+    // Tidy compact FL internodes proportional to the refined foliage & blooms
     populateShootNodes(
       caneCurve,
       rBase,
       rTop,
-      0.62,
-      0.56,
-      0.34,
+      0.48,
+      0.44,
+      0.24,
       leafScale,
       5,
       rng,
       leaves,
       thorns,
-      0.6,
+      0.55,
       idx * 1.85,
-      0.46
+      0.46,
+      0.82
     );
 
     // Rich upright Floribunda clusters with enough outward face tilt to display dark velvet stars!
@@ -1185,7 +1486,7 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
       caneCurve,
       rTop,
       spec.mainCluster,
-      0.36,
+      0.29,
       0.36,
       youngShootCol,
       pedicelCol,
@@ -1202,7 +1503,7 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
       const sAz = spec.az + (idx % 2 === 0 ? 0.58 : -0.58);
       const sx = Math.cos(sAz);
       const sz = Math.sin(sAz);
-      const sLen = 3.1 + rng() * 0.55;
+      const sLen = 2.25 + rng() * 0.4;
 
       const s1 = forkPt.clone().add(new THREE.Vector3(sx * sLen * 0.34, sLen * 0.52, sz * sLen * 0.34));
       const s2 = forkPt.clone().add(new THREE.Vector3(sx * sLen * 0.56, sLen * 0.92, sz * sLen * 0.56));
@@ -1210,8 +1511,8 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
 
       tubes.push({
         curve: subCurve,
-        rStart: 0.052,
-        rEnd: 0.033,
+        rStart: 0.036,
+        rEnd: 0.021,
         tubularSegs: 14,
         radialSegs: 8,
         colorStart: midCaneCol,
@@ -1220,26 +1521,27 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
 
       populateShootNodes(
         subCurve,
-        0.052,
-        0.033,
-        0.56,
-        0.3,
-        0.28,
-        leafScale * 0.92,
+        0.036,
+        0.021,
+        0.44,
+        0.22,
+        0.22,
+        leafScale * 0.9,
         5,
         rng,
         leaves,
         thorns,
-        0.48,
+        0.44,
         idx * 2.9 + 1.1,
-        0.48
+        0.48,
+        0.76
       );
 
       addClusterInflorescence(
         subCurve,
-        0.033,
+        0.021,
         spec.sideBloom,
-        0.345,
+        0.275,
         0.4,
         youngShootCol,
         pedicelCol,
@@ -1247,7 +1549,7 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
         tubes,
         flowers,
         leaves,
-        leafScale * 0.92,
+        leafScale * 0.9,
         false
       );
     }
@@ -1259,7 +1561,7 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
       const vAz = spec.az + (v === 0 ? -0.68 : 0.78) * (idx % 2 === 0 ? 1 : -1);
       const vx = Math.cos(vAz);
       const vz = Math.sin(vAz);
-      const vLen = v === 0 ? 1.8 : 1.5;
+      const vLen = v === 0 ? 1.35 : 1.12;
       const vegCurve = new THREE.CatmullRomCurve3([
         lowPt,
         lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.4, vLen * 0.56, vz * vLen * 0.4)),
@@ -1267,8 +1569,8 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
       ]);
       tubes.push({
         curve: vegCurve,
-        rStart: 0.044,
-        rEnd: 0.022,
+        rStart: 0.03,
+        rEnd: 0.015,
         tubularSegs: 10,
         radialSegs: 7,
         colorStart: midCaneCol,
@@ -1276,19 +1578,20 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
       });
       populateShootNodes(
         vegCurve,
-        0.044,
-        0.022,
-        0.48,
-        0.18,
-        0.1,
-        leafScale * 0.92,
+        0.03,
+        0.015,
+        0.38,
+        0.14,
+        0.08,
+        leafScale * 0.9,
         5,
         rng,
         leaves,
         thorns,
-        0.32,
+        0.28,
         idx * 2.2 + v * 2.8,
-        0.45
+        0.45,
+        0.72
       );
     }
   });
@@ -1300,12 +1603,12 @@ function generateKrabatArchitecture(): GeneratedPlantArchitecture {
     thorns,
     ties: [],
     potSize: 'tenGo',
-    crownScale: 1.0,
-    rachisRadiusScale: 1.0,
+    crownScale: 0.88,
+    rachisRadiusScale: 0.78,
     usesObelisk: false,
-    totalHeight: 12.8,
-    leafBaseLen: 0.88,
-    leafBaseWidth: 0.56,
+    totalHeight: 10.2,
+    leafBaseLen: 0.62,
+    leafBaseWidth: 0.4,
   };
 }
 
@@ -1330,14 +1633,14 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
   const pedicelCol = new THREE.Color('#e8f2cc');
 
   const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
-  const leafScale = 1.04;
+  const leafScale = 0.84;
 
-  // 4 sturdy main climber canes spiraled smoothly around the white gothic obelisk (段差誘引!)
+  // 4 refined supple climber canes spiraled smoothly around the gothic obelisk (段差誘引!)
   const climberCanes = [
-    { startAngle: 0.25, topY: 9.8, turns: 0.88, rBase: 0.105, heroAtIdx: -1 },
-    { startAngle: 1.82, topY: 12.1, turns: 1.16, rBase: 0.115, heroAtIdx: 2 },
-    { startAngle: 3.4, topY: 13.7, turns: 1.36, rBase: 0.122, heroAtIdx: -1 },
-    { startAngle: 4.96, topY: 14.55, turns: 1.5, rBase: 0.112, heroAtIdx: -1 },
+    { startAngle: 0.25, topY: 9.8, turns: 0.88, rBase: 0.068, heroAtIdx: -1 },
+    { startAngle: 1.82, topY: 12.1, turns: 1.16, rBase: 0.074, heroAtIdx: 2 },
+    { startAngle: 3.4, topY: 13.7, turns: 1.36, rBase: 0.078, heroAtIdx: -1 },
+    { startAngle: 4.96, topY: 14.55, turns: 1.5, rBase: 0.072, heroAtIdx: -1 },
   ];
 
   const obeliskRingYs = [3.75, 6.25, 8.75, 11.2, 13.5];
@@ -1353,14 +1656,14 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
       const y = yStart + f * ySpan;
       const outEase = Math.min(1, f * 4.5);
       const smoothOut = outEase * outEase * (3 - 2 * outEase);
-      const targetR = getObeliskRadiusAtY(y) + 0.065 + Math.sin(f * Math.PI * 3 + cIdx) * 0.03;
-      const r = lerp(0.14, targetR, smoothOut);
+      const targetR = getObeliskRadiusAtY(y) + 0.056 + Math.sin(f * Math.PI * 3 + cIdx) * 0.026;
+      const r = lerp(0.13, targetR, smoothOut);
       const theta = cane.startAngle + f * cane.turns * Math.PI * 2;
       pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
     }
 
     const caneCurve = new THREE.CatmullRomCurve3(pts);
-    const rTop = 0.048;
+    const rTop = 0.026;
 
     tubes.push({
       curve: caneCurve,
@@ -1380,30 +1683,31 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
         ties.push({
           pos: pRing,
           tangent: tRing,
-          radius: lerp(cane.rBase, rTop, fRing) + 0.025,
+          radius: lerp(cane.rBase, rTop, fRing) + 0.022,
         });
       }
     }
 
-    // Very dense foliage directly clothing the spiraled canes around the obelisk cylinder!
+    // Refined small-to-medium Kordes foliage balanced to 5-6 cm porcelain-blush cups!
     populateShootNodes(
       caneCurve,
       cane.rBase,
       rTop,
-      0.52,
-      0.5,
-      0.25,
-      leafScale * 1.0,
+      0.46,
+      0.44,
+      0.22,
+      leafScale,
       5,
       rng,
       leaves,
       thorns,
-      0.55,
+      0.48,
       cIdx * 1.5,
-      0.68
+      0.66,
+      0.72
     );
 
-    // Abundant lateral flowering shoots hugging the obelisk pillar closely (Photo 2!)
+    // Abundant slender lateral flowering shoots hugging the obelisk pillar closely
     // plus ONE graceful longer arching spray on cane 2 for authentic botanical asymmetry!
     const lateralFracs =
       cIdx === 0
@@ -1420,11 +1724,11 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
       const perp = new THREE.Vector3(-radOut.z, 0, radOut.x);
 
       const isGracefulArch = cIdx === 2 && lIdx === 1;
-      const shootLen = isGracefulArch ? 2.05 : 0.68 + rng() * 0.42;
+      const shootLen = isGracefulArch ? 1.8 : 0.58 + rng() * 0.36;
       const sideBias = (rng() - 0.5) * 0.52;
       const outVec = radOut.clone().addScaledVector(perp, sideBias).normalize();
 
-      const lift = isGracefulArch ? 0.52 : 0.72 + rng() * 0.34;
+      const lift = isGracefulArch ? 0.52 : 0.72 + rng() * 0.32;
       const midPt = origin
         .clone()
         .addScaledVector(outVec, shootLen * 0.54)
@@ -1438,8 +1742,8 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
 
       tubes.push({
         curve: sideCurve,
-        rStart: 0.044,
-        rEnd: 0.028,
+        rStart: 0.026,
+        rEnd: 0.015,
         tubularSegs: 12,
         radialSegs: 7,
         colorStart: caneGreenCol,
@@ -1448,62 +1752,63 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
 
       populateShootNodes(
         sideCurve,
-        0.044,
-        0.028,
-        0.34,
-        0.15,
-        0.16,
-        leafScale * 0.92,
+        0.026,
+        0.015,
+        0.3,
+        0.12,
+        0.14,
+        leafScale * 0.9,
         5,
         rng,
         leaves,
         thorns,
-        0.3,
+        0.24,
         cIdx * 4 + lIdx * 1.9,
-        0.62
+        0.62,
+        0.64
       );
 
       const clusterSize =
         isGracefulArch
-          ? 3
+          ? 4
           : origin.y > 11.5
-            ? 3 + (rng() < 0.45 ? 1 : 0)
-            : 2 + Math.floor(rng() * 2) + (lIdx === lateralFracs.length - 1 ? 1 : 0);
+            ? 4 + (rng() < 0.45 ? 1 : 0)
+            : 3 + (rng() < 0.65 ? 1 : 0) + (lIdx === lateralFracs.length - 1 ? 1 : 0);
 
       addClusterInflorescence(
         sideCurve,
-        0.028,
+        0.015,
         clusterSize,
-        0.385, // plump globular porcelain-and-blush Christiana blooms (Photo 2!)
-        0.48, // graceful outward-facing poise so rosy inner cups & white globes shine
+        0.23, // authentic 5-6 cm charming globular porcelain-and-blush Christiana blooms!
+        0.46, // graceful outward-facing poise so rosy inner cups & white globes shine
         shootGreenCol,
         pedicelCol,
         rng,
         tubes,
         flowers,
         leaves,
-        leafScale * 0.86,
+        leafScale * 0.84,
         cIdx === 1 && lIdx === cane.heroAtIdx
       );
     });
 
-    // Dense short leafy axillary shoots clothing the obelisk pillar like a lush green rose tower!
+    // Dense fine leafy axillary shoots clothing the obelisk pillar gracefully
     for (let k = 0; k < 6; k++) {
       const f = 0.1 + k * 0.15 + rng() * 0.05;
       const pt = caneCurve.getPoint(f);
       const rad = new THREE.Vector3(pt.x, 0, pt.z).normalize();
       const perp = new THREE.Vector3(-rad.z, 0, rad.x);
       const dir = rad.clone().addScaledVector(perp, (rng() - 0.5) * 1.1).normalize();
-      const vLen = 0.55 + rng() * 0.45;
+      const vLen = 0.46 + rng() * 0.36;
       const vCurve = new THREE.CatmullRomCurve3([
         pt,
-        pt.clone().addScaledVector(dir, vLen * 0.55).add(new THREE.Vector3(0, 0.28, 0)),
-        pt.clone().addScaledVector(dir, vLen).add(new THREE.Vector3(0, 0.45, 0)),
+        pt.clone().addScaledVector(dir, vLen * 0.55).add(new THREE.Vector3(0, 0.24, 0)),
+        pt.clone().addScaledVector(dir, vLen).add(new THREE.Vector3(0, 0.38, 0)),
       ]);
       tubes.push({
         curve: vCurve,
-        rStart: 0.036,
-        rEnd: 0.02,
+        rStart: 0.022,
+        rEnd: 0.012,
         tubularSegs: 8,
         radialSegs: 6,
         colorStart: caneGreenCol,
@@ -1511,19 +1816,20 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
       });
       populateShootNodes(
         vCurve,
-        0.036,
-        0.02,
-        0.28,
-        0.1,
-        0.06,
-        leafScale * 0.96,
+        0.022,
+        0.012,
+        0.24,
+        0.08,
+        0.05,
+        leafScale * 0.92,
         5,
         rng,
         leaves,
         thorns,
-        0.18,
+        0.16,
         cIdx * 7 + k * 2.1,
-        0.65
+        0.65,
+        0.6
       );
     }
   });
@@ -1535,12 +1841,12 @@ function generateChristianaObeliskArchitecture(): GeneratedPlantArchitecture {
     thorns,
     ties,
     potSize: 'tenGo',
-    crownScale: 1.0,
-    rachisRadiusScale: 1.0,
+    crownScale: 0.86,
+    rachisRadiusScale: 0.72,
     usesObelisk: true,
     totalHeight: 17.6,
-    leafBaseLen: 0.88,
-    leafBaseWidth: 0.56,
+    leafBaseLen: 0.56,
+    leafBaseWidth: 0.35,
   };
 }
 
@@ -1564,20 +1870,20 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
 
   const sixGoSoilY = POT_DIMENSIONS.sixGo.soilSurfaceY;
   const crownBase = new THREE.Vector3(0, sixGoSoilY + 0.16, 0);
-  const leafScale = 0.86;
-  const thornScale = 0.56;
+  const leafScale = 0.8;
+  const thornScale = 0.48;
 
-  // 2 inner upright canes + 5 outer balanced bush canes -> tidy, rounded compact 35-42cm bush (~35 blooms!)
+  // 2 inner upright canes + 5 outer balanced miniature bush canes -> tidy, delicate compact dome
   const caneSpecs = [
     // Inner crown canes
-    { az: 0.52, tilt: 0.12, len: 3.75, clusters: [4, 2], hero: true },
-    { az: 3.68, tilt: 0.15, len: 3.55, clusters: [4], hero: false },
+    { az: 0.52, tilt: 0.12, len: 3.35, clusters: [4, 2], hero: true },
+    { az: 3.68, tilt: 0.15, len: 3.18, clusters: [4], hero: false },
     // Outer neat miniature-bush canes (compact upright-normal habit, never sprawling)
-    { az: 0.1, tilt: 0.42, len: 3.35, clusters: [3, 2], hero: false },
-    { az: 1.36, tilt: 0.46, len: 3.15, clusters: [3, 2], hero: false },
-    { az: 2.6, tilt: 0.4, len: 3.45, clusters: [4, 2], hero: false },
-    { az: 3.86, tilt: 0.48, len: 3.1, clusters: [3, 2], hero: false },
-    { az: 5.14, tilt: 0.44, len: 3.28, clusters: [3, 2], hero: false },
+    { az: 0.1, tilt: 0.42, len: 3.0, clusters: [4, 2], hero: false },
+    { az: 1.36, tilt: 0.46, len: 2.82, clusters: [3, 2], hero: false },
+    { az: 2.6, tilt: 0.4, len: 3.08, clusters: [4, 2], hero: false },
+    { az: 3.86, tilt: 0.48, len: 2.78, clusters: [3, 2], hero: false },
+    { az: 5.14, tilt: 0.44, len: 2.94, clusters: [4, 2], hero: false },
   ];
 
   caneSpecs.forEach((spec, idx) => {
@@ -1585,12 +1891,12 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
     const dz = Math.sin(spec.az);
     const perpX = -dz;
     const perpZ = dx;
-    const wiggle = (rng() - 0.5) * 0.2;
+    const wiggle = (rng() - 0.5) * 0.18;
 
     const rOut = Math.sin(spec.tilt) * spec.len;
     const hUp = Math.cos(spec.tilt) * spec.len;
 
-    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.08, -0.02, dz * 0.08));
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.07, -0.02, dz * 0.07));
     const p1 = p0
       .clone()
       .add(
@@ -1614,8 +1920,8 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
       .add(new THREE.Vector3(dx * rOut * 0.96, hUp * 1.04, dz * rOut * 0.96));
 
     const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
-    const rBase = 0.044 + rng() * 0.008; // slender miniature-rose stems!
-    const rTop = 0.022;
+    const rBase = 0.034 + rng() * 0.006; // ultra-fine miniature-rose stems!
+    const rTop = 0.016;
 
     tubes.push({
       curve: caneCurve,
@@ -1627,31 +1933,31 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
       colorEnd: youngShootCol,
     });
 
-    // Short miniature-rose internodes (~0.30 units = ~3.0 cm) -> crisp, lush fine foliage!
+    // Short miniature-rose internodes clothed in tiny slender leaflets!
     populateShootNodes(
       caneCurve,
       rBase,
       rTop,
-      0.3,
-      0.28,
-      0.16,
+      0.26,
+      0.24,
+      0.14,
       leafScale,
       5,
       rng,
       leaves,
       thorns,
-      0.44,
+      0.42,
       idx * 1.75,
       0.48,
       thornScale
     );
 
-    // Abundant small-medium (小中輪) sakura-pink clusters poised lightly upward & outward
+    // Abundant small-medium (小中輪 4.5-5.5cm) sakura-pink clusters poised lightly upward & outward
     addClusterInflorescence(
       caneCurve,
       rTop,
       spec.clusters[0],
-      0.24,
+      0.2,
       0.28,
       youngShootCol,
       pedicelCol,
@@ -1670,7 +1976,7 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
       const sideAz = spec.az + (idx % 2 === 0 ? 0.64 : -0.64) + (rng() - 0.5) * 0.22;
       const sx = Math.cos(sideAz);
       const sz = Math.sin(sideAz);
-      const sLen = 1.45 + rng() * 0.38;
+      const sLen = 1.28 + rng() * 0.32;
 
       const s1 = forkPt
         .clone()
@@ -1682,8 +1988,8 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
 
       tubes.push({
         curve: subCurve,
-        rStart: 0.03,
-        rEnd: 0.019,
+        rStart: 0.022,
+        rEnd: 0.014,
         tubularSegs: 12,
         radialSegs: 7,
         colorStart: midCaneCol,
@@ -1692,17 +1998,17 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
 
       populateShootNodes(
         subCurve,
-        0.03,
-        0.019,
-        0.28,
-        0.16,
+        0.022,
+        0.014,
+        0.24,
         0.14,
+        0.12,
         leafScale * 0.9,
         5,
         rng,
         leaves,
         thorns,
-        0.34,
+        0.32,
         idx * 3.1 + 0.9,
         0.5,
         thornScale
@@ -1710,9 +2016,9 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
 
       addClusterInflorescence(
         subCurve,
-        0.019,
+        0.014,
         spec.clusters[1],
-        0.22,
+        0.185,
         0.32,
         youngShootCol,
         pedicelCol,
@@ -1732,7 +2038,7 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
       const vegAz = spec.az + (v === 0 ? -0.82 : 0.92) * (idx % 2 === 0 ? 1 : -1);
       const vx = Math.cos(vegAz);
       const vz = Math.sin(vegAz);
-      const vLen = v === 0 ? 0.95 : 0.82;
+      const vLen = v === 0 ? 0.85 : 0.72;
       const vegCurve = new THREE.CatmullRomCurve3([
         lowPt,
         lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.54, vLen * 0.48, vz * vLen * 0.54)),
@@ -1740,8 +2046,8 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
       ]);
       tubes.push({
         curve: vegCurve,
-        rStart: 0.025,
-        rEnd: 0.013,
+        rStart: 0.018,
+        rEnd: 0.01,
         tubularSegs: 9,
         radialSegs: 6,
         colorStart: midCaneCol,
@@ -1749,17 +2055,17 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
       });
       populateShootNodes(
         vegCurve,
-        0.025,
-        0.013,
-        0.24,
-        0.1,
+        0.018,
+        0.01,
+        0.22,
+        0.08,
         0.05,
-        leafScale * 0.94,
+        leafScale * 0.92,
         5,
         rng,
         leaves,
         thorns,
-        0.22,
+        0.2,
         idx * 2.5 + v * 3.1,
         0.46,
         thornScale
@@ -1774,12 +2080,13 @@ function generateSakuyaArchitecture(): GeneratedPlantArchitecture {
     thorns,
     ties: [],
     potSize: 'sixGo',
-    crownScale: 0.56,
-    rachisRadiusScale: 0.65,
+    crownScale: 0.5,
+    rachisRadiusScale: 0.52,
     usesObelisk: false,
-    totalHeight: 6.2,
-    leafBaseLen: 0.48,
-    leafBaseWidth: 0.3,
+    totalHeight: 5.7,
+    leafBaseLen: 0.38,
+    leafBaseWidth: 0.175, // delicate, tiny, slender miniature-rose leaflets!
+    leafStyle: 'slender',
   };
 }
 
@@ -1802,20 +2109,21 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
   const pedicelCol = new THREE.Color('#dce2e4'); // cool silvery-green upper pedicel tint
 
   const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
-  const leafScale = 0.94;
+  const leafScale = 0.82;
 
-  // 2 inner crown canes + 6 broad spreading canes (木立横張り, 樹高 ~0.75-0.8m) -> ~36 lush blooms!
+  // Compact low spreading FL mound so the calibrated 6.5-7.5 cm silver-wisteria jewel clusters
+  // shine prominently across the whole canopy!
   const caneSpecs = [
     // Inner crown canes (low, balanced dome center)
-    { az: 0.48, tilt: 0.18, len: 5.0, clusters: [4], hero: true },
-    { az: 3.62, tilt: 0.22, len: 4.85, clusters: [4], hero: false },
+    { az: 0.48, tilt: 0.18, len: 3.9, clusters: [4], hero: true },
+    { az: 3.62, tilt: 0.22, len: 3.78, clusters: [4], hero: false },
     // Outer spreading horizontal-arching canes (signature 横張りタイプ!)
-    { az: 0.02, tilt: 0.68, len: 4.75, clusters: [4, 2], hero: false },
-    { az: 1.08, tilt: 0.72, len: 4.55, clusters: [3, 2], hero: false },
-    { az: 2.12, tilt: 0.65, len: 4.85, clusters: [4, 2], hero: false },
-    { az: 3.18, tilt: 0.74, len: 4.45, clusters: [3, 2], hero: false },
-    { az: 4.24, tilt: 0.66, len: 4.7, clusters: [4, 2], hero: false },
-    { az: 5.28, tilt: 0.7, len: 4.5, clusters: [3], hero: false },
+    { az: 0.02, tilt: 0.66, len: 3.7, clusters: [4, 2], hero: false },
+    { az: 1.08, tilt: 0.7, len: 3.52, clusters: [4, 2], hero: false },
+    { az: 2.12, tilt: 0.64, len: 3.78, clusters: [4, 2], hero: false },
+    { az: 3.18, tilt: 0.72, len: 3.45, clusters: [3, 2], hero: false },
+    { az: 4.24, tilt: 0.65, len: 3.68, clusters: [4, 2], hero: false },
+    { az: 5.28, tilt: 0.68, len: 3.5, clusters: [4], hero: false },
   ];
 
   caneSpecs.forEach((spec, idx) => {
@@ -1823,12 +2131,12 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
     const dz = Math.sin(spec.az);
     const perpX = -dz;
     const perpZ = dx;
-    const wiggle = (rng() - 0.5) * 0.26;
+    const wiggle = (rng() - 0.5) * 0.22;
 
     const rOut = Math.sin(spec.tilt) * spec.len;
     const hUp = Math.cos(spec.tilt) * spec.len;
 
-    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.14, -0.04, dz * 0.14));
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.12, -0.04, dz * 0.12));
     const p1 = p0
       .clone()
       .add(
@@ -1852,8 +2160,8 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
       .add(new THREE.Vector3(dx * rOut * 0.98, hUp * 1.05, dz * rOut * 0.98));
 
     const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
-    const rBase = 0.078 + rng() * 0.014;
-    const rTop = 0.038;
+    const rBase = 0.056 + rng() * 0.01;
+    const rTop = 0.023;
 
     tubes.push({
       curve: caneCurve,
@@ -1865,30 +2173,31 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
       colorEnd: youngShootCol,
     });
 
-    // Tight Floribunda internodes (0.42 units = ~4.2 cm: 葉と葉の間隔が詰まって乱れにくい!)
+    // Tight compact FL internodes proportional to the refined foliage & blooms
     populateShootNodes(
       caneCurve,
       rBase,
       rTop,
-      0.42,
-      0.42,
-      0.24,
+      0.34,
+      0.34,
+      0.18,
       leafScale,
       5,
       rng,
       leaves,
       thorns,
-      0.52,
+      0.48,
       idx * 1.65,
-      0.48
+      0.48,
+      0.78
     );
 
-    // Abundant medium-sized (中輪) silver-wisteria clusters
+    // Abundant medium-sized (中輪 6.5-7.5cm) silver-wisteria clusters
     addClusterInflorescence(
       caneCurve,
       rTop,
       spec.clusters[0],
-      0.335,
+      0.245,
       0.32,
       youngShootCol,
       pedicelCol,
@@ -1906,7 +2215,7 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
       const sideAz = spec.az + (idx % 2 === 0 ? 0.56 : -0.56) + (rng() - 0.5) * 0.18;
       const sx = Math.cos(sideAz);
       const sz = Math.sin(sideAz);
-      const sLen = 2.0 + rng() * 0.5;
+      const sLen = 1.52 + rng() * 0.36;
 
       const s1 = forkPt
         .clone()
@@ -1918,8 +2227,8 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
 
       tubes.push({
         curve: subCurve,
-        rStart: 0.048,
-        rEnd: 0.03,
+        rStart: 0.032,
+        rEnd: 0.019,
         tubularSegs: 14,
         radialSegs: 8,
         colorStart: midCaneCol,
@@ -1928,26 +2237,27 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
 
       populateShootNodes(
         subCurve,
-        0.048,
-        0.03,
-        0.4,
-        0.22,
-        0.22,
-        leafScale * 0.92,
+        0.032,
+        0.019,
+        0.32,
+        0.18,
+        0.16,
+        leafScale * 0.9,
         5,
         rng,
         leaves,
         thorns,
-        0.42,
+        0.38,
         idx * 3.0 + 1.0,
-        0.5
+        0.5,
+        0.72
       );
 
       addClusterInflorescence(
         subCurve,
-        0.03,
+        0.019,
         spec.clusters[1],
-        0.315,
+        0.23,
         0.36,
         youngShootCol,
         pedicelCol,
@@ -1955,7 +2265,7 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
         tubes,
         flowers,
         leaves,
-        leafScale * 0.92,
+        leafScale * 0.9,
         false
       );
     }
@@ -1967,7 +2277,7 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
       const vegAz = spec.az + (v === 0 ? -0.78 : 0.88) * (idx % 2 === 0 ? 1 : -1);
       const vx = Math.cos(vegAz);
       const vz = Math.sin(vegAz);
-      const vLen = v === 0 ? 1.45 : 1.2;
+      const vLen = v === 0 ? 1.08 : 0.9;
       const vegCurve = new THREE.CatmullRomCurve3([
         lowPt,
         lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.58, vLen * 0.44, vz * vLen * 0.58)),
@@ -1975,8 +2285,8 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
       ]);
       tubes.push({
         curve: vegCurve,
-        rStart: 0.042,
-        rEnd: 0.02,
+        rStart: 0.028,
+        rEnd: 0.014,
         tubularSegs: 10,
         radialSegs: 7,
         colorStart: midCaneCol,
@@ -1984,19 +2294,20 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
       });
       populateShootNodes(
         vegCurve,
-        0.042,
-        0.02,
-        0.36,
-        0.14,
-        0.08,
-        leafScale * 0.94,
+        0.028,
+        0.014,
+        0.3,
+        0.12,
+        0.06,
+        leafScale * 0.92,
         5,
         rng,
         leaves,
         thorns,
-        0.26,
+        0.24,
         idx * 2.4 + v * 3.1,
-        0.46
+        0.46,
+        0.7
       );
     }
   });
@@ -2008,12 +2319,12 @@ function generateCelestialArchitecture(): GeneratedPlantArchitecture {
     thorns,
     ties: [],
     potSize: 'tenGo',
-    crownScale: 1.0,
-    rachisRadiusScale: 1.0,
+    crownScale: 0.86,
+    rachisRadiusScale: 0.76,
     usesObelisk: false,
-    totalHeight: 9.6,
-    leafBaseLen: 0.82,
-    leafBaseWidth: 0.52,
+    totalHeight: 8.1,
+    leafBaseLen: 0.56,
+    leafBaseWidth: 0.36,
   };
 }
 
@@ -2037,14 +2348,14 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
   const pedicelCol = new THREE.Color('#e4e0e8');
 
   const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
-  const leafScale = 1.02;
+  const leafScale = 0.86;
 
-  // 4 manageable 1.5-2.0m shrub canes spiraled gracefully around the white gothic obelisk (段差誘引)
+  // 4 refined slender shrub canes spiraled gracefully around the gothic obelisk (段差誘引)
   const climberCanes = [
-    { startAngle: 0.4, topY: 9.2, turns: 0.82, rBase: 0.102, heroAtIdx: -1 },
-    { startAngle: 1.98, topY: 11.4, turns: 1.08, rBase: 0.112, heroAtIdx: 2 },
-    { startAngle: 3.55, topY: 12.9, turns: 1.26, rBase: 0.118, heroAtIdx: -1 },
-    { startAngle: 5.1, topY: 13.85, turns: 1.4, rBase: 0.11, heroAtIdx: -1 },
+    { startAngle: 0.4, topY: 9.2, turns: 0.82, rBase: 0.07, heroAtIdx: -1 },
+    { startAngle: 1.98, topY: 11.4, turns: 1.08, rBase: 0.076, heroAtIdx: 2 },
+    { startAngle: 3.55, topY: 12.9, turns: 1.26, rBase: 0.08, heroAtIdx: -1 },
+    { startAngle: 5.1, topY: 13.85, turns: 1.4, rBase: 0.074, heroAtIdx: -1 },
   ];
 
   const obeliskRingYs = [3.75, 6.25, 8.75, 11.2, 13.5];
@@ -2060,14 +2371,14 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
       const y = yStart + f * ySpan;
       const outEase = Math.min(1, f * 4.5);
       const smoothOut = outEase * outEase * (3 - 2 * outEase);
-      const targetR = getObeliskRadiusAtY(y) + 0.068 + Math.sin(f * Math.PI * 3 + cIdx) * 0.032;
-      const r = lerp(0.14, targetR, smoothOut);
+      const targetR = getObeliskRadiusAtY(y) + 0.058 + Math.sin(f * Math.PI * 3 + cIdx) * 0.028;
+      const r = lerp(0.13, targetR, smoothOut);
       const theta = cane.startAngle + f * cane.turns * Math.PI * 2;
       pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
     }
 
     const caneCurve = new THREE.CatmullRomCurve3(pts);
-    const rTop = 0.046;
+    const rTop = 0.028;
 
     tubes.push({
       curve: caneCurve,
@@ -2087,7 +2398,7 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
         ties.push({
           pos: pRing,
           tangent: tRing,
-          radius: lerp(cane.rBase, rTop, fRing) + 0.025,
+          radius: lerp(cane.rBase, rTop, fRing) + 0.022,
         });
       }
     }
@@ -2096,28 +2407,29 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
       caneCurve,
       cane.rBase,
       rTop,
-      0.54,
       0.48,
-      0.24,
+      0.44,
+      0.22,
       leafScale,
       5,
       rng,
       leaves,
       thorns,
-      0.54,
+      0.48,
       cIdx * 1.6,
-      0.66
+      0.66,
+      0.74
     );
 
-    // Graceful, buoyant lateral flowering shoots (evoking Lilienthal's soaring glider-wing silhouette!)
+    // Graceful, buoyant slender lateral flowering shoots (evoking Lilienthal's soaring glider-wing silhouette!)
     const lateralFracs =
       cIdx === 0
-        ? [0.34, 0.68, 0.96]
+        ? [0.3, 0.64, 0.96]
         : cIdx === 1
-          ? [0.26, 0.55, 0.8, 0.97]
+          ? [0.24, 0.52, 0.78, 0.97]
           : cIdx === 2
-            ? [0.28, 0.56, 0.82, 0.98]
-            : [0.25, 0.52, 0.76, 0.96];
+            ? [0.26, 0.54, 0.8, 0.98]
+            : [0.22, 0.48, 0.74, 0.96];
 
     lateralFracs.forEach((lf, lIdx) => {
       const origin = caneCurve.getPoint(lf);
@@ -2125,11 +2437,11 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
       const perp = new THREE.Vector3(-radOut.z, 0, radOut.x);
 
       const isWingSpray = (cIdx === 2 && lIdx === 1) || (cIdx === 3 && lIdx === 2);
-      const shootLen = isWingSpray ? 1.85 : 0.82 + rng() * 0.45;
+      const shootLen = isWingSpray ? 1.65 : 0.68 + rng() * 0.38;
       const sideBias = (rng() - 0.5) * 0.54;
       const outVec = radOut.clone().addScaledVector(perp, sideBias).normalize();
 
-      const lift = isWingSpray ? 0.54 : 0.78 + rng() * 0.32;
+      const lift = isWingSpray ? 0.54 : 0.78 + rng() * 0.3;
       const midPt = origin
         .clone()
         .addScaledVector(outVec, shootLen * 0.54)
@@ -2143,8 +2455,8 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
 
       tubes.push({
         curve: sideCurve,
-        rStart: 0.044,
-        rEnd: 0.028,
+        rStart: 0.028,
+        rEnd: 0.017,
         tubularSegs: 12,
         radialSegs: 7,
         colorStart: caneGreenCol,
@@ -2153,61 +2465,62 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
 
       populateShootNodes(
         sideCurve,
-        0.044,
         0.028,
-        0.36,
-        0.16,
-        0.16,
-        leafScale * 0.92,
+        0.017,
+        0.32,
+        0.14,
+        0.14,
+        leafScale * 0.9,
         5,
         rng,
         leaves,
         thorns,
-        0.32,
+        0.26,
         cIdx * 4 + lIdx * 1.9,
-        0.62
+        0.62,
+        0.68
       );
 
       const isVegOnly = origin.y < 5.3 && lIdx === 0 && cIdx % 2 === 0;
       if (!isVegOnly) {
         const clusterSize =
-          isWingSpray ? 3 : origin.y > 11.8 ? 3 : lIdx === lateralFracs.length - 1 ? 3 : 2 + Math.floor(rng() * 2);
+          isWingSpray ? 4 : origin.y > 11.8 ? 4 : lIdx === lateralFracs.length - 1 ? 4 : 3 + (rng() < 0.5 ? 1 : 0);
 
         addClusterInflorescence(
           sideCurve,
-          0.028,
+          0.017,
           clusterSize,
-          0.345, // classic medium (中輪) wisteria blooms
-          0.4,
+          0.28, // classic medium (中輪 7-8cm) wisteria blooms
+          0.38,
           shootGreenCol,
           pedicelCol,
           rng,
           tubes,
           flowers,
           leaves,
-          leafScale * 0.86,
+          leafScale * 0.84,
           cIdx === 1 && lIdx === cane.heroAtIdx
         );
       }
     });
 
-    // Dense short vegetative shoots clothing the obelisk pillar in spotless Type-0 foliage
+    // Dense short slender vegetative shoots clothing the obelisk pillar in spotless Type-0 foliage
     for (let k = 0; k < 5; k++) {
       const f = 0.12 + k * 0.17 + rng() * 0.05;
       const pt = caneCurve.getPoint(f);
       const rad = new THREE.Vector3(pt.x, 0, pt.z).normalize();
       const perp = new THREE.Vector3(-rad.z, 0, rad.x);
       const dir = rad.clone().addScaledVector(perp, (rng() - 0.5) * 1.05).normalize();
-      const vLen = 0.55 + rng() * 0.42;
+      const vLen = 0.48 + rng() * 0.36;
       const vCurve = new THREE.CatmullRomCurve3([
         pt,
-        pt.clone().addScaledVector(dir, vLen * 0.55).add(new THREE.Vector3(0, 0.28, 0)),
-        pt.clone().addScaledVector(dir, vLen).add(new THREE.Vector3(0, 0.45, 0)),
+        pt.clone().addScaledVector(dir, vLen * 0.55).add(new THREE.Vector3(0, 0.25, 0)),
+        pt.clone().addScaledVector(dir, vLen).add(new THREE.Vector3(0, 0.4, 0)),
       ]);
       tubes.push({
         curve: vCurve,
-        rStart: 0.036,
-        rEnd: 0.02,
+        rStart: 0.024,
+        rEnd: 0.013,
         tubularSegs: 8,
         radialSegs: 6,
         colorStart: caneGreenCol,
@@ -2215,19 +2528,20 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
       });
       populateShootNodes(
         vCurve,
-        0.036,
-        0.02,
-        0.3,
-        0.1,
-        0.06,
-        leafScale * 0.94,
+        0.024,
+        0.013,
+        0.26,
+        0.08,
+        0.05,
+        leafScale * 0.92,
         5,
         rng,
         leaves,
         thorns,
-        0.2,
+        0.18,
         cIdx * 7 + k * 2.1,
-        0.65
+        0.65,
+        0.64
       );
     }
   });
@@ -2239,12 +2553,12 @@ function generateLilienthalObeliskArchitecture(): GeneratedPlantArchitecture {
     thorns,
     ties,
     potSize: 'tenGo',
-    crownScale: 1.0,
-    rachisRadiusScale: 1.0,
+    crownScale: 0.88,
+    rachisRadiusScale: 0.76,
     usesObelisk: true,
     totalHeight: 17.6,
-    leafBaseLen: 0.88,
-    leafBaseWidth: 0.56,
+    leafBaseLen: 0.62,
+    leafBaseWidth: 0.39,
   };
 }
 
@@ -2413,7 +2727,7 @@ function generatePierreDeRonsardObeliskArchitecture(): GeneratedPlantArchitectur
         sideCurve,
         0.032,
         clusterSize,
-        0.425, // opulent大輪 Pierre de Ronsard blooms!
+        0.41, // opulent大輪 (10-12cm) Pierre de Ronsard blooms!
         0.54, // romantic outward-facing nod showcasing the warm rose-pink chalice
         shootGreenCol,
         pedicelCol,
@@ -2641,9 +2955,10 @@ function generateNoibaraArchitecture(): GeneratedPlantArchitecture {
   const pedicelCol = new THREE.Color('#eaf4c8');
 
   const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.32, 0);
-  const leafScale = 1.0;
-  const flowerScale = 0.155;
-  const thornScale = 0.72;
+  const leafScale = 0.94;
+  const flowerScale = 0.12;
+  // Bold, fierce wild-rose hooked prickles scaled proportionally to branch thickness!
+  const thornScale = 1.48;
 
   const archingCanes = [
     { az: 0.42, reach: 3.1, peakH: 8.6, tipDrop: 0.85, rBase: 0.082, hero: true, laterals: [0.46, 0.72, 0.96] },
@@ -2718,11 +3033,35 @@ function generateNoibaraArchitecture(): GeneratedPlantArchitecture {
       rng,
       leaves,
       thorns,
-      0.58,
+      0.95,
       cIdx * 1.65,
       0.52,
       thornScale
     );
+
+    // Extra fierce internodal wild-rose hooked thorns arming the arching canes!
+    const extraThornCount = 16;
+    for (let et = 0; et < extraThornCount; et++) {
+      const tPos = lerp(0.06, 0.92, (et + 0.3 + rng() * 0.4) / extraThornCount);
+      const tPt = caneCurve.getPoint(tPos);
+      const tTan = caneCurve.getTangent(tPos).normalize();
+      const ref = Math.abs(tTan.y) > 0.94 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+      const o1 = new THREE.Vector3().crossVectors(tTan, ref).normalize();
+      const o2 = new THREE.Vector3().crossVectors(tTan, o1).normalize();
+      const ang = cIdx * 2.1 + et * 2.4 + (rng() - 0.5) * 0.6;
+      const tRad = o1
+        .clone()
+        .multiplyScalar(Math.cos(ang))
+        .addScaledVector(o2, Math.sin(ang))
+        .normalize();
+      const rHere = lerp(cane.rBase, rTop, tPos);
+      thorns.push({
+        pos: tPt.clone().addScaledVector(tRad, rHere * 0.84),
+        radialDir: tRad,
+        upAxis: tTan.clone(),
+        scale: lerp(1.65, 0.78, tPos) * (0.85 + rng() * 0.3),
+      });
+    }
 
     cane.laterals.forEach((lf, lIdx) => {
       const origin = caneCurve.getPoint(lf);
@@ -2786,10 +3125,10 @@ function generateNoibaraArchitecture(): GeneratedPlantArchitecture {
         rng,
         leaves,
         thorns,
-        0.35,
+        0.65,
         cIdx * 3.7 + lIdx * 2.1,
         0.54,
-        thornScale
+        thornScale * 0.56
       );
 
       const isHero = cane.hero && lIdx === 1;
@@ -2842,10 +3181,10 @@ function generateNoibaraArchitecture(): GeneratedPlantArchitecture {
         rng,
         leaves,
         thorns,
-        0.28,
+        0.52,
         cIdx * 2.9 + v * 3.4,
         0.48,
-        thornScale
+        thornScale * 0.52
       );
     }
   });
@@ -2858,11 +3197,577 @@ function generateNoibaraArchitecture(): GeneratedPlantArchitecture {
     ties: [],
     potSize: 'tenGo',
     crownScale: 0.94,
-    rachisRadiusScale: 0.86,
+    rachisRadiusScale: 0.78,
     usesObelisk: false,
     totalHeight: 13.4,
+    leafBaseLen: 0.58,
+    leafBaseWidth: 0.225, // slender wild-rose 7-leaflet silhouette!
+    thornStyle: 'wildHooked',
+    leafStyle: 'slender',
+  };
+}
+
+/**
+ * Densely populates Rosa rugosa's signature straight needle prickles & bristles
+ * all around a cane spline (トゲだらけの枝).
+ */
+function populateDenseNeedlePrickles(
+  curve: THREE.CatmullRomCurve3,
+  rStart: number,
+  rEnd: number,
+  spacing: number,
+  startDist: number,
+  endMargin: number,
+  rng: () => number,
+  thorns: ThornPlacement[],
+  scaleMult = 1.0
+): void {
+  const len = curve.getLength();
+  if (len <= startDist + endMargin + 0.08) return;
+  const usable = len - startDist - endMargin;
+  const count = Math.max(4, Math.round(usable / spacing));
+  const goldenStep = 2.39996;
+  const phase0 = rng() * Math.PI * 2;
+
+  for (let i = 0; i < count; i++) {
+    const frac = (i + 0.25 + rng() * 0.5) / count;
+    const t = Math.max(0.04, Math.min(0.95, (startDist + frac * usable) / len));
+    const pt = curve.getPoint(t);
+    const tan = curve.getTangent(t).normalize();
+    const ref = Math.abs(tan.y) > 0.94 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const o1 = new THREE.Vector3().crossVectors(tan, ref).normalize();
+    const o2 = new THREE.Vector3().crossVectors(tan, o1).normalize();
+    const ang = phase0 + i * goldenStep * 1.45 + (rng() - 0.5) * 0.6;
+    const radDir = o1
+      .clone()
+      .multiplyScalar(Math.cos(ang))
+      .addScaledVector(o2, Math.sin(ang))
+      .normalize();
+    const rHere = lerp(rStart, rEnd, t);
+    const isMajor = rng() < 0.3;
+    const sc = (isMajor ? 0.85 + rng() * 0.48 : 0.38 + rng() * 0.42) * scaleMult;
+
+    thorns.push({
+      pos: pt.clone().addScaledVector(radDir, rHere * 0.86),
+      radialDir: radDir,
+      upAxis: tan.clone(),
+      scale: sc,
+    });
+  }
+}
+
+/**
+ * 10. ハマナス (Rosa rugosa / 浜茄子・玫瑰)
+ *     Sp (日本原種 · 耐寒性落葉低木シュラブ) · 自然樹形（株立ちこんもりブッシュ）·
+ *     大輪一重咲き（1〜3輪）· 7〜9枚ちりめんツヤ葉 · 密生する針状トゲ · 10号角深鉢
+ */
+function generateHamanasuArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(610010);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+
+  // Sturdy, downy olive-tan mature stems transitioning to bright coastal green young shoots
+  const woodyCol = new THREE.Color('#c2a586');
+  const caneGreenCol = new THREE.Color('#d2e2b8');
+  const shootGreenCol = new THREE.Color('#e4f2c8');
+  const pedicelCol = new THREE.Color('#e0e6bc');
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
+  const leafScale = 1.04;
+  // Normalized head diameter ~2.72 units -> scale 0.33 gives authentic ~8 cm large single bloom!
+  const flowerScale = 0.33;
+  const needleScale = 1.12;
+
+  // Vigorous multi-stemmed coastal suckering shrub (株立ち状の強健なブッシュ樹形):
+  // 2 inner sturdy upright canes + 6 outer gently spreading canes forming a full rounded mound
+  const caneSpecs: {
+    az: number;
+    tilt: number;
+    len: number;
+    mainBlooms: 1 | 2 | 3;
+    sideBlooms: 0 | 1 | 2;
+    hero: boolean;
+  }[] = [
+    // Inner crown canes filling the center naturally
+    { az: 0.48, tilt: 0.14, len: 7.4, mainBlooms: 3, sideBlooms: 2, hero: true },
+    { az: 3.62, tilt: 0.18, len: 7.1, mainBlooms: 2, sideBlooms: 1, hero: false },
+    // Outer sturdy spreading shrub canes (balanced natural wild bush!)
+    { az: 0.08, tilt: 0.44, len: 6.8, mainBlooms: 3, sideBlooms: 1, hero: false },
+    { az: 1.12, tilt: 0.48, len: 6.4, mainBlooms: 2, sideBlooms: 2, hero: false },
+    { az: 2.18, tilt: 0.42, len: 6.9, mainBlooms: 3, sideBlooms: 1, hero: false },
+    { az: 3.2, tilt: 0.5, len: 6.3, mainBlooms: 2, sideBlooms: 1, hero: false },
+    { az: 4.28, tilt: 0.45, len: 6.7, mainBlooms: 3, sideBlooms: 2, hero: false },
+    { az: 5.34, tilt: 0.47, len: 6.5, mainBlooms: 2, sideBlooms: 1, hero: false },
+  ];
+
+  caneSpecs.forEach((spec, idx) => {
+    const dx = Math.cos(spec.az);
+    const dz = Math.sin(spec.az);
+    const perpX = -dz;
+    const perpZ = dx;
+    const sway = (idx % 2 === 0 ? 1 : -1) * (0.22 + rng() * 0.2);
+
+    const rOut = Math.sin(spec.tilt) * spec.len;
+    const hUp = Math.cos(spec.tilt) * spec.len;
+
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.18, -0.04, dz * 0.18));
+    const p1 = p0.clone().add(
+      new THREE.Vector3(
+        dx * rOut * 0.36 + perpX * sway * 0.45,
+        hUp * 0.36,
+        dz * rOut * 0.36 + perpZ * sway * 0.45
+      )
+    );
+    const p2 = p0.clone().add(
+      new THREE.Vector3(
+        dx * rOut * 0.76 - perpX * sway * 0.25,
+        hUp * 0.74,
+        dz * rOut * 0.76 - perpZ * sway * 0.25
+      )
+    );
+    const p3 = p0.clone().add(
+      new THREE.Vector3(dx * rOut * 0.98, hUp * 1.02, dz * rOut * 0.98)
+    );
+
+    const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
+    const rBase = 0.095 + rng() * 0.016; // stout woody Rosa rugosa canes!
+    const rTop = 0.044;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: rBase,
+      rEnd: rTop,
+      tubularSegs: 22,
+      radialSegs: 9,
+      colorStart: woodyCol,
+      colorEnd: shootGreenCol,
+    });
+
+    // Dense 7- & 9-leaflet glossy rugose foliage climbing right up beneath the blooms!
+    populateShootNodes(
+      caneCurve,
+      rBase,
+      rTop,
+      0.52,
+      0.52,
+      0.16,
+      leafScale,
+      idx % 2 === 0 ? 9 : 7,
+      rng,
+      leaves,
+      thorns,
+      0.0, // handled by dense needle prickle generator below!
+      idx * 1.72,
+      0.5
+    );
+
+    // Signature Rosa rugosa bristling straight needle prickles along the entire cane!
+    populateDenseNeedlePrickles(
+      caneCurve,
+      rBase,
+      rTop,
+      0.19,
+      0.35,
+      0.24,
+      rng,
+      thorns,
+      needleScale
+    );
+
+    // Terminal 1-3 flowered cluster (ハマナスらしい枝先1〜3輪の大輪一重咲き!)
+    addClusterInflorescence(
+      caneCurve,
+      rTop,
+      spec.mainBlooms,
+      flowerScale,
+      0.34,
+      shootGreenCol,
+      pedicelCol,
+      rng,
+      tubes,
+      flowers,
+      leaves,
+      leafScale * 0.92,
+      spec.hero
+    );
+
+    // Secondary flowering lateral shoot bearing 1..2 crimson-magenta blossoms/buds
+    if (spec.sideBlooms > 0) {
+      const forkT = 0.44 + rng() * 0.14;
+      const forkPt = caneCurve.getPoint(forkT);
+      const sideAz = spec.az + (idx % 2 === 0 ? 0.64 : -0.64) + (rng() - 0.5) * 0.22;
+      const sx = Math.cos(sideAz);
+      const sz = Math.sin(sideAz);
+      const sLen = 2.05 + rng() * 0.55;
+
+      const s1 = forkPt
+        .clone()
+        .add(new THREE.Vector3(sx * sLen * 0.48, sLen * 0.52, sz * sLen * 0.48));
+      const s2 = forkPt
+        .clone()
+        .add(new THREE.Vector3(sx * sLen * 0.84, sLen * 0.88, sz * sLen * 0.84));
+      const subCurve = new THREE.CatmullRomCurve3([forkPt, s1, s2]);
+
+      tubes.push({
+        curve: subCurve,
+        rStart: 0.056,
+        rEnd: 0.036,
+        tubularSegs: 14,
+        radialSegs: 8,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+
+      populateShootNodes(
+        subCurve,
+        0.056,
+        0.036,
+        0.44,
+        0.2,
+        0.14,
+        leafScale * 0.94,
+        7,
+        rng,
+        leaves,
+        thorns,
+        0.0,
+        idx * 3.1 + 0.9,
+        0.52
+      );
+
+      populateDenseNeedlePrickles(
+        subCurve,
+        0.056,
+        0.036,
+        0.24,
+        0.16,
+        0.22,
+        rng,
+        thorns,
+        needleScale * 0.85
+      );
+
+      addClusterInflorescence(
+        subCurve,
+        0.036,
+        spec.sideBlooms,
+        flowerScale * 0.96,
+        0.38,
+        shootGreenCol,
+        pedicelCol,
+        rng,
+        tubes,
+        flowers,
+        leaves,
+        leafScale * 0.88,
+        false
+      );
+    }
+
+    // Lush lower & mid leafy vegetative shoots creating a dense coastal thicket mound!
+    for (let v = 0; v < 2; v++) {
+      const fT = v === 0 ? 0.22 : 0.5;
+      const lowPt = caneCurve.getPoint(fT);
+      const vegAz = spec.az + (v === 0 ? -0.82 : 0.9) * (idx % 2 === 0 ? 1 : -1);
+      const vx = Math.cos(vegAz);
+      const vz = Math.sin(vegAz);
+      const vLen = v === 0 ? 1.85 : 1.5;
+      const vegCurve = new THREE.CatmullRomCurve3([
+        lowPt,
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.52, vLen * 0.5, vz * vLen * 0.52)),
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.92, vLen * 0.82, vz * vLen * 0.92)),
+      ]);
+      tubes.push({
+        curve: vegCurve,
+        rStart: 0.048,
+        rEnd: 0.024,
+        tubularSegs: 10,
+        radialSegs: 7,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+      populateShootNodes(
+        vegCurve,
+        0.048,
+        0.024,
+        0.44,
+        0.16,
+        0.08,
+        leafScale * 0.96,
+        7,
+        rng,
+        leaves,
+        thorns,
+        0.0,
+        idx * 2.6 + v * 3.1,
+        0.48
+      );
+      populateDenseNeedlePrickles(
+        vegCurve,
+        0.048,
+        0.024,
+        0.28,
+        0.12,
+        0.1,
+        rng,
+        thorns,
+        needleScale * 0.78
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties: [],
+    potSize: 'tenGo',
+    crownScale: 1.06,
+    rachisRadiusScale: 1.05,
+    usesObelisk: false,
+    totalHeight: 12.6,
+    leafBaseLen: 0.62,
+    leafBaseWidth: 0.42,
+    thornStyle: 'needle',
+    leafStyle: 'rugose',
+  };
+}
+
+/**
+ * 11. シルクロード (Silk Road — Rosa Orientis Progressio, 2022)
+ *     S (横張りシュラブ / つる仕立て適性) · 伸長 1.5〜2.5m · オベリスク螺旋誘引 ·
+ *     短ステムで構造物に沿って咲く小中輪ロゼット房咲き · 丸っこい小葉照り葉 · 10号角深鉢
+ */
+function generateSilkRoadObeliskArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(720011);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+  const ties: TiePlacement[] = [];
+
+  const woodyCol = new THREE.Color('#c0a288');
+  const caneGreenCol = new THREE.Color('#d2e4be');
+  const shootGreenCol = new THREE.Color('#e6f4ce');
+  const pedicelCol = new THREE.Color('#f0dec8'); // subtle warm peach-green upper pedicel
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
+  const leafScale = 0.96;
+
+  // 4 supple climbing-shrub canes spiraled neatly around the wrought-iron gothic obelisk (段差誘引)
+  const climberCanes = [
+    { startAngle: 0.35, topY: 9.4, turns: 0.85, rBase: 0.094, heroAtIdx: -1 },
+    { startAngle: 1.92, topY: 11.6, turns: 1.1, rBase: 0.104, heroAtIdx: 2 },
+    { startAngle: 3.48, topY: 13.1, turns: 1.28, rBase: 0.108, heroAtIdx: -1 },
+    { startAngle: 5.05, topY: 14.0, turns: 1.42, rBase: 0.102, heroAtIdx: -1 },
+  ];
+
+  const obeliskRingYs = [3.75, 6.25, 8.75, 11.2, 13.5];
+
+  climberCanes.forEach((cane, cIdx) => {
+    const pts: THREE.Vector3[] = [];
+    const steps = 26;
+    const yStart = crownBase.y;
+    const ySpan = cane.topY - yStart;
+
+    for (let s = 0; s <= steps; s++) {
+      const f = s / steps;
+      const y = yStart + f * ySpan;
+      const outEase = Math.min(1, f * 4.5);
+      const smoothOut = outEase * outEase * (3 - 2 * outEase);
+      const targetR = getObeliskRadiusAtY(y) + 0.062 + Math.sin(f * Math.PI * 3 + cIdx) * 0.028;
+      const r = lerp(0.14, targetR, smoothOut);
+      const theta = cane.startAngle + f * cane.turns * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
+    }
+
+    const caneCurve = new THREE.CatmullRomCurve3(pts);
+    const rTop = 0.04;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: cane.rBase,
+      rEnd: rTop,
+      tubularSegs: 40,
+      radialSegs: 9,
+      colorStart: woodyCol,
+      colorEnd: caneGreenCol,
+    });
+
+    for (const ry of obeliskRingYs) {
+      if (ry > yStart + 0.3 && ry < cane.topY - 0.25) {
+        const fRing = (ry - yStart) / ySpan;
+        const pRing = caneCurve.getPoint(fRing);
+        const tRing = caneCurve.getTangent(fRing).normalize();
+        ties.push({
+          pos: pRing,
+          tangent: tRing,
+          radius: lerp(cane.rBase, rTop, fRing) + 0.024,
+        });
+      }
+    }
+
+    // Lush compact rounded Type-0 foliage clothing the supple spiraled canes
+    populateShootNodes(
+      caneCurve,
+      cane.rBase,
+      rTop,
+      0.46,
+      0.44,
+      0.22,
+      leafScale,
+      5,
+      rng,
+      leaves,
+      thorns,
+      0.48,
+      cIdx * 1.6,
+      0.66,
+      0.85
+    );
+
+    // Signature Silk Road SHORT flowering laterals (ステムが短くオベリスクに沿ってびっしり咲く!)
+    const lateralFracs =
+      cIdx === 0
+        ? [0.18, 0.42, 0.68, 0.95]
+        : cIdx === 1
+          ? [0.16, 0.36, 0.56, 0.76, 0.96]
+          : cIdx === 2
+            ? [0.15, 0.34, 0.52, 0.72, 0.88, 0.98]
+            : [0.16, 0.35, 0.54, 0.74, 0.9, 0.98];
+
+    lateralFracs.forEach((lf, lIdx) => {
+      const origin = caneCurve.getPoint(lf);
+      const radOut = new THREE.Vector3(origin.x, 0, origin.z).normalize();
+      const perp = new THREE.Vector3(-radOut.z, 0, radOut.x);
+
+      // Short, tidy stems hugging the obelisk cleanly with sturdy upright flower necks!
+      const shootLen = 0.52 + rng() * 0.32;
+      const sideBias = (rng() - 0.5) * 0.5;
+      const outVec = radOut.clone().addScaledVector(perp, sideBias).normalize();
+
+      const lift = 0.74 + rng() * 0.28;
+      const midPt = origin
+        .clone()
+        .addScaledVector(outVec, shootLen * 0.52)
+        .add(new THREE.Vector3(0, shootLen * lift * 0.58, 0));
+      const endPt = origin
+        .clone()
+        .addScaledVector(outVec, shootLen)
+        .add(new THREE.Vector3(0, shootLen * lift * 0.94, 0));
+
+      const sideCurve = new THREE.CatmullRomCurve3([origin, midPt, endPt]);
+
+      tubes.push({
+        curve: sideCurve,
+        rStart: 0.036,
+        rEnd: 0.024,
+        tubularSegs: 10,
+        radialSegs: 7,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+
+      populateShootNodes(
+        sideCurve,
+        0.036,
+        0.024,
+        0.26,
+        0.1,
+        0.1,
+        leafScale * 0.92,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.24,
+        cIdx * 4 + lIdx * 1.9,
+        0.62,
+        0.78
+      );
+
+      // Prolific small-to-medium (小中輪) orange -> coral-pink rosette sprays (3..5 blooms per cluster!)
+      const clusterSize =
+        lIdx === lateralFracs.length - 1
+          ? 4 + (rng() < 0.45 ? 1 : 0)
+          : 3 + (rng() < 0.55 ? 1 : 0);
+
+      addClusterInflorescence(
+        sideCurve,
+        0.024,
+        clusterSize,
+        0.225, // charming small-to-medium (小中輪 5.5-6.5cm) intricate rosette blooms!
+        0.24, // sturdy upright flower neck (花首がしっかりして下垂れしにくい!)
+        shootGreenCol,
+        pedicelCol,
+        rng,
+        tubes,
+        flowers,
+        leaves,
+        leafScale * 0.88,
+        cIdx === 1 && lIdx === cane.heroAtIdx
+      );
+    });
+
+    // Dense short rounded-leaf axillary shoots clothing the obelisk pillar healthily
+    for (let k = 0; k < 7; k++) {
+      const f = 0.08 + k * 0.13 + rng() * 0.04;
+      const pt = caneCurve.getPoint(f);
+      const rad = new THREE.Vector3(pt.x, 0, pt.z).normalize();
+      const perp = new THREE.Vector3(-rad.z, 0, rad.x);
+      const dir = rad.clone().addScaledVector(perp, (rng() - 0.5) * 1.05).normalize();
+      const vLen = 0.48 + rng() * 0.38;
+      const vCurve = new THREE.CatmullRomCurve3([
+        pt,
+        pt.clone().addScaledVector(dir, vLen * 0.54).add(new THREE.Vector3(0, 0.26, 0)),
+        pt.clone().addScaledVector(dir, vLen).add(new THREE.Vector3(0, 0.42, 0)),
+      ]);
+      tubes.push({
+        curve: vCurve,
+        rStart: 0.032,
+        rEnd: 0.018,
+        tubularSegs: 8,
+        radialSegs: 6,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+      populateShootNodes(
+        vCurve,
+        0.032,
+        0.018,
+        0.24,
+        0.08,
+        0.05,
+        leafScale * 0.96,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.16,
+        cIdx * 7 + k * 2.1,
+        0.64,
+        0.75
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties,
+    potSize: 'tenGo',
+    crownScale: 0.98,
+    rachisRadiusScale: 0.88,
+    usesObelisk: true,
+    totalHeight: 17.6,
     leafBaseLen: 0.56,
-    leafBaseWidth: 0.31,
+    leafBaseWidth: 0.48, // width / length = 0.86 -> unmistakably cute rounded Silk Road leaflets!
+    leafStyle: 'rounded',
   };
 }
 
@@ -2929,6 +3834,25 @@ function computeStageBlooms(
       clamp01(Math.pow(b, 0.48) * 1.12),
     ];
   }
+  if (cultivarKey === 'hamanasu') {
+    // Showcase long-sepaled buds (0), deep magenta goblets (1), and wide golden-crowned saucers (2 & 3)
+    return [
+      clamp01(b * 0.18),
+      clamp01(b * 0.56),
+      clamp01(Math.pow(b, 0.72) * 1.02),
+      clamp01(Math.pow(b, 0.54) * 1.1),
+    ];
+  }
+  if (cultivarKey === 'silkRoad') {
+    // Showcase Silk Road's progression simultaneously in each cluster:
+    // plump orange bud (0) -> vibrant orange cup (1) -> orange-heart coral rosette (2 & 3)
+    return [
+      clamp01(b * 0.24),
+      clamp01(b * 0.54),
+      clamp01(Math.pow(b, 0.78) * 1.02),
+      clamp01(Math.pow(b, 0.62) * 1.12),
+    ];
+  }
   return [
     clamp01(b * 0.42),
     clamp01(b * 0.72),
@@ -2957,6 +3881,10 @@ function createCultivarKit(key: PottedCultivarKey, maxAnisotropy: number): Culti
       return createPierreDeRonsardPottedKit(maxAnisotropy);
     case 'noibara':
       return createNoibaraPottedKit(maxAnisotropy);
+    case 'hamanasu':
+      return createHamanasuPottedKit(maxAnisotropy);
+    case 'silkRoad':
+      return createSilkRoadPottedKit(maxAnisotropy);
   }
 }
 
@@ -2980,6 +3908,10 @@ function generateArchitecture(key: PottedCultivarKey): GeneratedPlantArchitectur
       return generatePierreDeRonsardObeliskArchitecture();
     case 'noibara':
       return generateNoibaraArchitecture();
+    case 'hamanasu':
+      return generateHamanasuArchitecture();
+    case 'silkRoad':
+      return generateSilkRoadObeliskArchitecture();
   }
 }
 
@@ -3073,7 +4005,12 @@ export function buildPottedRose(
 
   // 7. Instanced Thorns
   if (arch.thorns.length > 0) {
-    const thornGeo = createPottedThornGeometry();
+    const thornGeo =
+      arch.thornStyle === 'needle'
+        ? createHamanasuNeedlePrickleGeometry()
+        : arch.thornStyle === 'wildHooked'
+          ? createWildHookedThornGeometry()
+          : createPottedThornGeometry();
     geometries.push(thornGeo);
     const thornInst = new THREE.InstancedMesh(thornGeo, kit.thornMaterial, arch.thorns.length);
     thornInst.name = 'RoseThorns';
@@ -3099,10 +4036,18 @@ export function buildPottedRose(
   }
 
   // 8. Dense Botanical Instanced Compound Foliage
+  const buildLeafletGeo =
+    arch.leafStyle === 'rugose'
+      ? createRugosePottedLeafletGeometry
+      : arch.leafStyle === 'rounded'
+        ? createRoundedPottedLeafletGeometry
+        : arch.leafStyle === 'slender'
+          ? createSlenderPottedLeafletGeometry
+          : createPottedLeafletGeometry;
   const leafletGeos = [
-    createPottedLeafletGeometry(arch.leafBaseLen, arch.leafBaseWidth, 0.24, 0.16, 0.06),
-    createPottedLeafletGeometry(arch.leafBaseLen * 0.96, arch.leafBaseWidth * 1.04, 0.32, 0.19, -0.07),
-    createPottedLeafletGeometry(arch.leafBaseLen * 1.02, arch.leafBaseWidth * 0.95, 0.18, 0.14, 0.08),
+    buildLeafletGeo(arch.leafBaseLen, arch.leafBaseWidth, 0.24, 0.16, 0.06),
+    buildLeafletGeo(arch.leafBaseLen * 0.96, arch.leafBaseWidth * 1.04, 0.32, 0.19, -0.07),
+    buildLeafletGeo(arch.leafBaseLen * 1.02, arch.leafBaseWidth * 0.95, 0.18, 0.14, 0.08),
   ];
   leafletGeos.forEach((g) => geometries.push(g));
 
@@ -3189,7 +4134,8 @@ export function buildPottedRose(
     leafRootMat.compose(cl.pos, qRoot, new THREE.Vector3(cl.scale, cl.scale, cl.scale));
 
     const rachisLen =
-      (cl.leaflets === 7 ? 1.18 : cl.leaflets === 5 ? 0.82 : 0.48) * (arch.leafBaseLen / 0.84);
+      (cl.leaflets === 9 ? 1.44 : cl.leaflets === 7 ? 1.18 : cl.leaflets === 5 ? 0.82 : 0.48) *
+      (arch.leafBaseLen / 0.84);
     localMat.compose(
       new THREE.Vector3(0, 0, 0),
       new THREE.Quaternion(),
@@ -3199,7 +4145,19 @@ export function buildPottedRose(
 
     const rScale = arch.leafBaseLen / 0.84;
     const specs: { z: number; yaw: number; pitch: number; sx: number; sy: number; sz: number }[] =
-      cl.leaflets === 7
+      cl.leaflets === 9
+        ? [
+            { z: 1.4 * rScale, yaw: 0.0, pitch: 0.14, sx: 1.0, sy: 1.0, sz: 1.05 },
+            { z: 1.12 * rScale, yaw: 1.04, pitch: 0.16, sx: 0.9, sy: 0.9, sz: 0.92 },
+            { z: 1.12 * rScale, yaw: -1.04, pitch: 0.16, sx: 0.9, sy: 0.9, sz: 0.92 },
+            { z: 0.84 * rScale, yaw: 1.16, pitch: 0.18, sx: 0.84, sy: 0.84, sz: 0.86 },
+            { z: 0.84 * rScale, yaw: -1.16, pitch: 0.18, sx: 0.84, sy: 0.84, sz: 0.86 },
+            { z: 0.56 * rScale, yaw: 1.26, pitch: 0.2, sx: 0.76, sy: 0.76, sz: 0.78 },
+            { z: 0.56 * rScale, yaw: -1.26, pitch: 0.2, sx: 0.76, sy: 0.76, sz: 0.78 },
+            { z: 0.28 * rScale, yaw: 1.36, pitch: 0.22, sx: 0.64, sy: 0.64, sz: 0.66 },
+            { z: 0.28 * rScale, yaw: -1.36, pitch: 0.22, sx: 0.64, sy: 0.64, sz: 0.66 },
+          ]
+        : cl.leaflets === 7
         ? [
             { z: 1.14 * rScale, yaw: 0.0, pitch: 0.14, sx: 1.0, sy: 1.0, sz: 1.06 },
             { z: 0.84 * rScale, yaw: 1.08, pitch: 0.16, sx: 0.88, sy: 0.88, sz: 0.9 },

@@ -12,6 +12,8 @@ import { buildCelestialRose } from './celestialBuilder';
 import { buildLilienthalRose } from './lilienthalBuilder';
 import { buildPierreDeRonsardRose } from './pierreDeRonsardBuilder';
 import { buildNoibaraRose } from './noibaraBuilder';
+import { buildHamanasuRose } from './hamanasuBuilder';
+import { buildSilkRoadRose } from './silkRoadBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
@@ -26,7 +28,9 @@ type CultivarKey =
   | 'celestial'
   | 'lilienthal'
   | 'pierreDeRonsard'
-  | 'noibara';
+  | 'noibara'
+  | 'hamanasu'
+  | 'silkRoad';
 type DisplayMode = 'cut' | 'potted';
 type CameraPresetKey = 'front' | 'threeQuarter' | 'top' | 'closeup' | 'reset';
 
@@ -37,6 +41,12 @@ interface CultivarMeta {
   pottedTitleJp: string;
   docTitle: string;
   defaultBloom: number;
+  /** Botanical reference bloom diameter (cm) used for true-to-scale cut-flower comparison. */
+  flowerDiameterCm: number;
+  /** Uniform cut-flower display scale calibrated so 1 cm = 0.290 world units at default bloom. */
+  cutScale: number;
+  /** Vertical offset aligning every cultivar's primary bloom center at the same screen height. */
+  cutOffsetY: number;
   potSize: PotSizeKey;
   buildCut: (maxAnisotropy: number, initialBloom: number) => RoseAssembly;
 }
@@ -45,92 +55,145 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   apricotChiffon: {
     key: 'apricotChiffon',
     titleEn: 'Apricot Chiffon',
-    titleJp: 'コルデス — アプリコット〜桃の波状弁カップ咲き',
-    pottedTitleJp: 'コルデス — FL（フロリバンダ）· 半横張り木立 · 房咲き · 10号角深鉢',
+    titleJp: 'コルデス — アプリコット〜桃の波状弁カップ咲き · 中輪（約6〜7cm）',
+    pottedTitleJp: 'コルデス — FL（フロリバンダ）· 半横張り木立 · 中輪房咲き（約6〜7cm）· 10号角深鉢',
     docTitle: 'Apricot Chiffon — コルデス アプリコットシフォン 3D',
     defaultBloom: 0.62,
+    flowerDiameterCm: 6.5,
+    cutScale: 0.68,
+    cutOffsetY: 0.13,
     potSize: 'tenGo',
     buildCut: buildApricotChiffonRose,
   },
   enchantedPeace: {
     key: 'enchantedPeace',
     titleEn: 'Enchanted Peace',
-    titleJp: 'メイアン — 黄から桃覆輪の半剣弁高芯咲き',
-    pottedTitleJp: 'メイアン — HT（ハイブリッドティー）· 直立木立 · 一輪咲き · 10号角深鉢',
+    titleJp: 'メイアン — 黄から桃覆輪の半剣弁高芯咲き · 大輪（約9〜11cm）',
+    pottedTitleJp: 'メイアン — HT（ハイブリッドティー）· 直立木立 · 大輪一輪咲き（約9〜11cm）· 10号角深鉢',
     docTitle: 'Enchanted Peace — メイアン エンチャンテッド ピース 3D',
     defaultBloom: 0.56,
+    flowerDiameterCm: 10.0,
+    cutScale: 0.88,
+    cutOffsetY: -0.14,
     potSize: 'tenGo',
     buildCut: buildEnchantedPeaceRose,
   },
   christiana: {
     key: 'christiana',
     titleEn: 'Herzogin Christiana',
-    titleJp: 'コルデス — 白から淡桃のディープカップ咲き',
-    pottedTitleJp: 'コルデス — S（つる性シュラブ）· オベリスク仕立て · 房咲き · 10号角深鉢',
+    titleJp: 'コルデス — 白から淡桃のディープカップ咲き · 小中輪（約5〜6cm）',
+    pottedTitleJp: 'コルデス — S（つる性シュラブ）· オベリスク仕立て · 小中輪房咲き（約5〜6cm）· 10号角深鉢',
     docTitle: 'Herzogin Christiana — コルデス クリスティアーナ 3D',
     defaultBloom: 0.56,
+    flowerDiameterCm: 5.5,
+    cutScale: 0.6,
+    cutOffsetY: 0.23,
     potSize: 'tenGo',
     buildCut: buildChristianaRose,
   },
   krabat: {
     key: 'krabat',
     titleEn: 'Krabat',
-    titleJp: 'ロサオリエンティス — 黒赤ビロードの剣弁咲き',
-    pottedTitleJp: 'ロサオリエンティス — FL（フロリバンダ）· 直立木立 · 房咲き · 10号角深鉢',
+    titleJp: 'ロサオリエンティス — 黒赤ビロードの剣弁咲き · 中輪（約7〜8cm）',
+    pottedTitleJp: 'ロサオリエンティス — FL（フロリバンダ）· 直立木立 · 中輪房咲き（約7〜8cm）· 10号角深鉢',
     docTitle: 'Krabat — ロサオリエンティス クラバート 3D',
     defaultBloom: 0.56,
+    flowerDiameterCm: 7.5,
+    cutScale: 0.75,
+    cutOffsetY: 0.05,
     potSize: 'tenGo',
     buildCut: buildCrimsonRose,
   },
   sakuya: {
     key: 'sakuya',
     titleEn: 'Konohanahime Sakuya',
-    titleJp: 'ロサオリエンティス ミニ — 桜ピンクの剣弁高芯咲き',
-    pottedTitleJp: 'ロサオリエンティス ミニ — Min（ミニチュアローズ）· コンパクト木立 · 小中輪房咲き · 6号角深鉢',
+    titleJp: 'ロサオリエンティス ミニ — 桜ピンクの剣弁高芯咲き · 小中輪（約4.5〜5.5cm）',
+    pottedTitleJp: 'ロサオリエンティス ミニ — Min（ミニチュアローズ）· コンパクト木立 · 小中輪房咲き（約4.5〜5.5cm）· 6号角深鉢',
     docTitle: 'Konohanahime Sakuya — ロサオリエンティス 木花姫さくや 3D',
     defaultBloom: 0.58,
+    flowerDiameterCm: 5.0,
+    cutScale: 0.57,
+    cutOffsetY: 0.22,
     potSize: 'sixGo',
     buildCut: buildSakuyaRose,
   },
   celestial: {
     key: 'celestial',
     titleEn: 'The Celestial',
-    titleJp: 'ロサオリエンティス プログレッシオ — シルバーグレー〜淡藤色の宝珠弁咲き',
-    pottedTitleJp: 'ロサオリエンティス プログレッシオ — FL（フロリバンダ）· 横張り木立 · 中輪房咲き · 10号角深鉢',
+    titleJp: 'ロサオリエンティス プログレッシオ — シルバーグレー〜淡藤色の宝珠弁咲き · 中輪（約6.5〜7.5cm）',
+    pottedTitleJp: 'ロサオリエンティス プログレッシオ — FL（フロリバンダ）· 横張り木立 · 中輪房咲き（約6.5〜7.5cm）· 10号角深鉢',
     docTitle: 'The Celestial — ロサオリエンティス ザ セレスティアル 3D',
     defaultBloom: 0.62,
+    flowerDiameterCm: 7.0,
+    cutScale: 0.63,
+    cutOffsetY: 0.2,
     potSize: 'tenGo',
     buildCut: buildCelestialRose,
   },
   lilienthal: {
     key: 'lilienthal',
     titleEn: 'Lilienthal',
-    titleJp: 'ロサオリエンティス プログレッシオ — 藤色の半剣弁八重〜ロゼット咲き',
-    pottedTitleJp: 'ロサオリエンティス プログレッシオ — S（シュラブ）· オベリスク仕立て · 中輪房咲き · 10号角深鉢',
+    titleJp: 'ロサオリエンティス プログレッシオ — 藤色の半剣弁八重〜ロゼット咲き · 中輪（約7〜8cm）',
+    pottedTitleJp: 'ロサオリエンティス プログレッシオ — S（シュラブ）· オベリスク仕立て · 中輪房咲き（約7〜8cm）· 10号角深鉢',
     docTitle: 'Lilienthal — ロサオリエンティス リリエンタール 3D',
     defaultBloom: 0.56,
+    flowerDiameterCm: 7.5,
+    cutScale: 0.73,
+    cutOffsetY: 0.06,
     potSize: 'tenGo',
     buildCut: buildLilienthalRose,
   },
   pierreDeRonsard: {
     key: 'pierreDeRonsard',
     titleEn: 'Pierre de Ronsard',
-    titleJp: 'メイアン — クリーム白〜ローズピンクのディープカップ〜ロゼット咲き',
-    pottedTitleJp: 'メイアン — CL（つるバラ）· オベリスク仕立て · 大輪数輪咲き · 10号角深鉢',
+    titleJp: 'メイアン — クリーム白〜ローズピンクのディープカップ〜ロゼット咲き · 大輪（約10〜12cm）',
+    pottedTitleJp: 'メイアン — CL（つるバラ）· オベリスク仕立て · 大輪数輪咲き（約10〜12cm）· 10号角深鉢',
     docTitle: 'Pierre de Ronsard — メイアン ピエール ドゥ ロンサール 3D',
     defaultBloom: 0.62,
+    flowerDiameterCm: 11.0,
+    cutScale: 1.06,
+    cutOffsetY: -0.14,
     potSize: 'tenGo',
     buildCut: buildPierreDeRonsardRose,
   },
   noibara: {
     key: 'noibara',
     titleEn: 'Rosa multiflora',
-    titleJp: '日本原種（ノイバラ）— 純白の極小輪一重咲き · 円錐花序',
-    pottedTitleJp: '日本原種（ノイバラ）— Sp（つる性シュラブ）· 自然樹形（弓なり枝垂れ）· 極小輪一重円錐花序 · 10号角深鉢',
+    titleJp: '日本原種（ノイバラ）— 純白の極小輪一重咲き · 円錐花序（約2〜2.5cm）',
+    pottedTitleJp: '日本原種（ノイバラ）— Sp（つる性シュラブ）· 自然樹形（弓なり枝垂れ）· 極小輪円錐花序（約2〜2.5cm）· 10号角深鉢',
     docTitle: 'Rosa multiflora — ノイバラ（野茨）3D',
     defaultBloom: 0.72,
+    flowerDiameterCm: 2.2,
+    cutScale: 1.0,
+    cutOffsetY: 0.04,
     potSize: 'tenGo',
     buildCut: buildNoibaraRose,
+  },
+  hamanasu: {
+    key: 'hamanasu',
+    titleEn: 'Rosa rugosa',
+    titleJp: '日本原種（ハマナス）— 紅紫の大輪一重咲き · ちりめんツヤ葉と針状トゲ（約7〜9cm）',
+    pottedTitleJp: '日本原種（ハマナス）— Sp（落葉低木シュラブ）· 株立ち自然樹形 · 大輪一重（約7〜9cm）· 10号角深鉢',
+    docTitle: 'Rosa rugosa — ハマナス（浜茄子）3D',
+    defaultBloom: 0.7,
+    flowerDiameterCm: 8.0,
+    cutScale: 1.0,
+    cutOffsetY: 0.04,
+    potSize: 'tenGo',
+    buildCut: buildHamanasuRose,
+  },
+  silkRoad: {
+    key: 'silkRoad',
+    titleEn: 'Silk Road',
+    titleJp: 'ロサオリエンティス プログレッシオ — オレンジ〜コーラルピンクの繊細ロゼット咲き · 丸っこい照り葉 · 小中輪（約5.5〜6.5cm）',
+    pottedTitleJp: 'ロサオリエンティス プログレッシオ — S（横張りシュラブ）· オベリスク仕立て · 小中輪房咲き（約5.5〜6.5cm）· 10号角深鉢',
+    docTitle: 'Silk Road — ロサオリエンティス シルクロード 3D',
+    defaultBloom: 0.72,
+    flowerDiameterCm: 6.0,
+    cutScale: 1.0,
+    cutOffsetY: 0.04,
+    potSize: 'tenGo',
+    buildCut: buildSilkRoadRose,
   },
 };
 
@@ -336,7 +399,9 @@ function init(): void {
     paramRose === 'celestial' ||
     paramRose === 'lilienthal' ||
     paramRose === 'pierreDeRonsard' ||
-    paramRose === 'noibara'
+    paramRose === 'noibara' ||
+    paramRose === 'hamanasu' ||
+    paramRose === 'silkRoad'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');
@@ -534,7 +599,9 @@ function init(): void {
                 state.cultivar === 'sakuya' ||
                 state.cultivar === 'lilienthal'
               ? 0.94
-              : state.cultivar === 'apricotChiffon'
+              : state.cultivar === 'apricotChiffon' ||
+                  state.cultivar === 'hamanasu' ||
+                  state.cultivar === 'silkRoad'
                 ? 0.95
                 : 1.0;
     renderer.toneMappingExposure = baseExp * cultivarFactor;
@@ -577,7 +644,10 @@ function init(): void {
   function getOrBuildCutRose(key: CultivarKey): RoseAssembly {
     let cached = cutRoseCache.get(key);
     if (!cached) {
-      cached = CULTIVARS[key].buildCut(maxAniso, state.bloom);
+      const meta = CULTIVARS[key];
+      cached = meta.buildCut(maxAniso, state.bloom);
+      cached.group.scale.setScalar(meta.cutScale);
+      cached.group.position.y = meta.cutOffsetY;
       cutRoseCache.set(key, cached);
     }
     return cached;
@@ -804,6 +874,8 @@ function init(): void {
       リリエンタール: 'lilienthal',
       ピエールドゥロンサール: 'pierreDeRonsard',
       ノイバラ: 'noibara',
+      ハマナス: 'hamanasu',
+      シルクロード: 'silkRoad',
     })
     .name('品種')
     .onChange((val: CultivarKey) => {
@@ -950,6 +1022,45 @@ function init(): void {
         titleOverlay: rectOf(titleOverlay),
       };
     },
+    measureCutHeads: () => {
+      const results: Record<string, { rawDiam: number; bloom: number; centerY: number }> = {};
+      const box = new THREE.Box3();
+      const meshBox = new THREE.Box3();
+      for (const key of Object.keys(CULTIVARS) as CultivarKey[]) {
+        const meta = CULTIVARS[key];
+        const rose = getOrBuildCutRose(key);
+        rose.setBloom(meta.defaultBloom);
+        rose.group.updateMatrixWorld(true);
+        // Measure the primary flower head (first FlowerHead group) petals only
+        let primaryHead: THREE.Object3D | null = null;
+        rose.group.traverse((obj) => {
+          if (!primaryHead && obj.name.endsWith('FlowerHead')) {
+            primaryHead = obj;
+          }
+        });
+        box.makeEmpty();
+        const target = primaryHead ?? rose.group;
+        target.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.name.includes('Petal')) {
+            obj.geometry.computeBoundingBox();
+            if (obj.geometry.boundingBox) {
+              meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+              box.union(meshBox);
+            }
+          }
+        });
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        results[key] = {
+          rawDiam: Math.round(Math.max(size.x, size.z) * 1000) / 1000,
+          bloom: meta.defaultBloom,
+          centerY: Math.round(center.y * 1000) / 1000,
+        };
+      }
+      return results;
+    },
   };
 
   // === Resize Handler ===
@@ -976,7 +1087,8 @@ function init(): void {
       const swayAmp =
         state.cultivar === 'christiana' ||
         state.cultivar === 'lilienthal' ||
-        state.cultivar === 'pierreDeRonsard'
+        state.cultivar === 'pierreDeRonsard' ||
+        state.cultivar === 'silkRoad'
           ? 0.0012
           : 0.0042;
       activePottedRose.canopyGroup.rotation.z = Math.sin(elapsed * 0.48) * swayAmp;

@@ -282,6 +282,14 @@ body {
   background: radial-gradient(circle at 50% 50%, #f4b818 0%, #f7d65c 30%, #ffffff 48%, #efeae0 100%);
 }
 
+.dot-hamanasu {
+  background: radial-gradient(circle at 50% 50%, #f9d842 0%, #f4be28 24%, #d82a7c 44%, #9c1458 100%);
+}
+
+.dot-silk-road {
+  background: radial-gradient(circle at 42% 42%, #fa7824 0%, #f47c54 46%, #e47d86 82%, #d87a84 100%);
+}
+
 /* lil-gui refined dark glass theme */
 .lil-gui.root {
   position: fixed !important;
