@@ -14,28 +14,33 @@ import { buildPierreDeRonsardRose } from './pierreDeRonsardBuilder';
 import { buildNoibaraRose } from './noibaraBuilder';
 import { buildHamanasuRose } from './hamanasuBuilder';
 import { buildSilkRoadRose } from './silkRoadBuilder';
+import { buildChaleurRose } from './chaleurBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
 
 type BackgroundKey = 'darkroom' | 'warmStudio' | 'gray';
+type LightingSceneKey = 'studio' | 'morning' | 'goldenHour' | 'darkGallery' | 'neutralGray';
 type CultivarKey =
+  | 'chaleur'
+  | 'silkRoad'
+  | 'celestial'
+  | 'lilienthal'
+  | 'krabat'
+  | 'sakuya'
   | 'apricotChiffon'
   | 'enchantedPeace'
   | 'christiana'
-  | 'krabat'
-  | 'sakuya'
-  | 'celestial'
-  | 'lilienthal'
   | 'pierreDeRonsard'
   | 'noibara'
-  | 'hamanasu'
-  | 'silkRoad';
+  | 'hamanasu';
 type DisplayMode = 'cut' | 'potted';
 type CameraPresetKey = 'front' | 'threeQuarter' | 'top' | 'closeup' | 'reset';
 
 interface CultivarMeta {
   key: CultivarKey;
+  labelJp: string;
+  dotClass: string;
   titleEn: string;
   titleJp: string;
   pottedTitleJp: string;
@@ -51,9 +56,101 @@ interface CultivarMeta {
   buildCut: (maxAnisotropy: number, initialBloom: number) => RoseAssembly;
 }
 
+const CULTIVAR_ORDER: CultivarKey[] = [
+  'chaleur',
+  'silkRoad',
+  'celestial',
+  'lilienthal',
+  'krabat',
+  'sakuya',
+  'apricotChiffon',
+  'enchantedPeace',
+  'christiana',
+  'pierreDeRonsard',
+  'noibara',
+  'hamanasu',
+];
+
+interface LightingScenePreset {
+  background: BackgroundKey;
+  kelvin: number;
+  keyIntensity: number;
+  keyAzimuth: number;
+  keyElevation: number;
+  ambientIntensity: number;
+  rimIntensity: number;
+}
+
+const LIGHTING_SCENES: Record<LightingSceneKey, LightingScenePreset> = {
+  studio: {
+    background: 'warmStudio',
+    kelvin: 4900,
+    keyIntensity: 3.35,
+    keyAzimuth: 38,
+    keyElevation: 50,
+    ambientIntensity: 0.44,
+    rimIntensity: 2.65,
+  },
+  morning: {
+    background: 'warmStudio',
+    kelvin: 5850,
+    keyIntensity: 3.05,
+    keyAzimuth: -42,
+    keyElevation: 56,
+    ambientIntensity: 0.58,
+    rimIntensity: 2.15,
+  },
+  goldenHour: {
+    background: 'warmStudio',
+    kelvin: 3250,
+    keyIntensity: 3.65,
+    keyAzimuth: 64,
+    keyElevation: 28,
+    ambientIntensity: 0.42,
+    rimIntensity: 3.2,
+  },
+  darkGallery: {
+    background: 'darkroom',
+    kelvin: 4400,
+    keyIntensity: 3.6,
+    keyAzimuth: 34,
+    keyElevation: 48,
+    ambientIntensity: 0.34,
+    rimIntensity: 3.55,
+  },
+  neutralGray: {
+    background: 'gray',
+    kelvin: 5300,
+    keyIntensity: 3.25,
+    keyAzimuth: 36,
+    keyElevation: 52,
+    ambientIntensity: 0.48,
+    rimIntensity: 2.6,
+  },
+};
+
+function formatBloomStageBadge(cultivar: CultivarKey, bloom: number): string {
+  const pct = Math.round(bloom * 100);
+  if (cultivar === 'chaleur') {
+    if (bloom < 0.18) return `開花 ${pct}% · 朱赤のつぼみ`;
+    if (bloom < 0.46) return `開花 ${pct}% · 黄橙 宝珠弁カップ`;
+    if (bloom < 0.68) return `開花 ${pct}% · コーラル八重`;
+    if (bloom < 0.84) return `開花 ${pct}% · 濃紅紫ポンポン`;
+    if (bloom < 0.93) return `開花 ${pct}% · 鮮桃ポンポン`;
+    return `開花 ${pct}% · 淡桃ふんわり満開`;
+  }
+  if (bloom < 0.14) return `開花 ${pct}% · つぼみ`;
+  if (bloom < 0.38) return `開花 ${pct}% · 咲き始め`;
+  if (bloom < 0.64) return `開花 ${pct}% · 五〜七分咲き`;
+  if (bloom < 0.88) return `開花 ${pct}% · 満開`;
+  return `開花 ${pct}% · 開き切り`;
+}
+
 const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   apricotChiffon: {
     key: 'apricotChiffon',
+    labelJp: 'アプリコットシフォン',
+    dotClass: 'dot-apricot-chiffon',
     titleEn: 'Apricot Chiffon',
     titleJp: 'コルデス — アプリコット〜桃の波状弁カップ咲き · 中輪（約6〜7cm）',
     pottedTitleJp: 'コルデス — FL（フロリバンダ）· 半横張り木立 · 中輪房咲き（約6〜7cm）· 10号角深鉢',
@@ -67,6 +164,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   enchantedPeace: {
     key: 'enchantedPeace',
+    labelJp: 'エンチャンテッドピース',
+    dotClass: 'dot-enchanted-peace',
     titleEn: 'Enchanted Peace',
     titleJp: 'メイアン — 黄から桃覆輪の半剣弁高芯咲き · 大輪（約9〜11cm）',
     pottedTitleJp: 'メイアン — HT（ハイブリッドティー）· 直立木立 · 大輪一輪咲き（約9〜11cm）· 10号角深鉢',
@@ -80,6 +179,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   christiana: {
     key: 'christiana',
+    labelJp: 'クリスティアーナ',
+    dotClass: 'dot-christiana',
     titleEn: 'Herzogin Christiana',
     titleJp: 'コルデス — 白から淡桃のディープカップ咲き · 小中輪（約5〜6cm）',
     pottedTitleJp: 'コルデス — S（つる性シュラブ）· オベリスク仕立て · 小中輪房咲き（約5〜6cm）· 10号角深鉢',
@@ -93,6 +194,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   krabat: {
     key: 'krabat',
+    labelJp: 'クラバート',
+    dotClass: 'dot-krabat',
     titleEn: 'Krabat',
     titleJp: 'ロサオリエンティス — 黒赤ビロードの剣弁咲き · 中輪（約7〜8cm）',
     pottedTitleJp: 'ロサオリエンティス — FL（フロリバンダ）· 直立木立 · 中輪房咲き（約7〜8cm）· 10号角深鉢',
@@ -106,6 +209,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   sakuya: {
     key: 'sakuya',
+    labelJp: '木花姫 さくや',
+    dotClass: 'dot-sakuya',
     titleEn: 'Konohanahime Sakuya',
     titleJp: 'ロサオリエンティス ミニ — 桜ピンクの剣弁高芯咲き · 小中輪（約4.5〜5.5cm）',
     pottedTitleJp: 'ロサオリエンティス ミニ — Min（ミニチュアローズ）· コンパクト木立 · 小中輪房咲き（約4.5〜5.5cm）· 6号角深鉢',
@@ -119,6 +224,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   celestial: {
     key: 'celestial',
+    labelJp: 'ザ セレスティアル',
+    dotClass: 'dot-celestial',
     titleEn: 'The Celestial',
     titleJp: 'ロサオリエンティス プログレッシオ — シルバーグレー〜淡藤色の宝珠弁咲き · 中輪（約6.5〜7.5cm）',
     pottedTitleJp: 'ロサオリエンティス プログレッシオ — FL（フロリバンダ）· 横張り木立 · 中輪房咲き（約6.5〜7.5cm）· 10号角深鉢',
@@ -132,6 +239,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   lilienthal: {
     key: 'lilienthal',
+    labelJp: 'リリエンタール',
+    dotClass: 'dot-lilienthal',
     titleEn: 'Lilienthal',
     titleJp: 'ロサオリエンティス プログレッシオ — 藤色の半剣弁八重〜ロゼット咲き · 中輪（約7〜8cm）',
     pottedTitleJp: 'ロサオリエンティス プログレッシオ — S（シュラブ）· オベリスク仕立て · 中輪房咲き（約7〜8cm）· 10号角深鉢',
@@ -145,6 +254,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   pierreDeRonsard: {
     key: 'pierreDeRonsard',
+    labelJp: 'ピエールドゥロンサール',
+    dotClass: 'dot-pierre-de-ronsard',
     titleEn: 'Pierre de Ronsard',
     titleJp: 'メイアン — クリーム白〜ローズピンクのディープカップ〜ロゼット咲き · 大輪（約10〜12cm）',
     pottedTitleJp: 'メイアン — CL（つるバラ）· オベリスク仕立て · 大輪数輪咲き（約10〜12cm）· 10号角深鉢',
@@ -158,6 +269,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   noibara: {
     key: 'noibara',
+    labelJp: 'ノイバラ',
+    dotClass: 'dot-noibara',
     titleEn: 'Rosa multiflora',
     titleJp: '日本原種（ノイバラ）— 純白の極小輪一重咲き · 円錐花序（約2〜2.5cm）',
     pottedTitleJp: '日本原種（ノイバラ）— Sp（つる性シュラブ）· 自然樹形（弓なり枝垂れ）· 極小輪円錐花序（約2〜2.5cm）· 10号角深鉢',
@@ -171,6 +284,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   hamanasu: {
     key: 'hamanasu',
+    labelJp: 'ハマナス',
+    dotClass: 'dot-hamanasu',
     titleEn: 'Rosa rugosa',
     titleJp: '日本原種（ハマナス）— 紅紫の大輪一重咲き · ちりめんツヤ葉と針状トゲ（約7〜9cm）',
     pottedTitleJp: '日本原種（ハマナス）— Sp（落葉低木シュラブ）· 株立ち自然樹形 · 大輪一重（約7〜9cm）· 10号角深鉢',
@@ -184,6 +299,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
   },
   silkRoad: {
     key: 'silkRoad',
+    labelJp: 'シルクロード',
+    dotClass: 'dot-silk-road',
     titleEn: 'Silk Road',
     titleJp: 'ロサオリエンティス プログレッシオ — オレンジ〜コーラルピンクの繊細ロゼット咲き · 丸っこい照り葉 · 小中輪（約5.5〜6.5cm）',
     pottedTitleJp: 'ロサオリエンティス プログレッシオ — S（横張りシュラブ）· オベリスク仕立て · 小中輪房咲き（約5.5〜6.5cm）· 10号角深鉢',
@@ -194,6 +311,21 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     cutOffsetY: 0.04,
     potSize: 'tenGo',
     buildCut: buildSilkRoadRose,
+  },
+  chaleur: {
+    key: 'chaleur',
+    labelJp: 'シャルール',
+    dotClass: 'dot-chaleur',
+    titleEn: 'Chaleur',
+    titleJp: 'ロサオリエンティス プログレッシオ — 朱赤の蕾から黄橙の宝珠弁カップ〜紅紫・淡桃の波状ポンポン八重へ移ろう · 中輪房咲き（約7〜8cm）',
+    pottedTitleJp: 'ロサオリエンティス プログレッシオ — FL（フロリバンダ）· 横張り木立 · 咲き始めから満開で劇的に色と姿が変わる中輪房咲き · 10号角深鉢',
+    docTitle: 'Chaleur — ロサオリエンティス シャルール 3D',
+    defaultBloom: 0.78,
+    flowerDiameterCm: 7.5,
+    cutScale: 1.0,
+    cutOffsetY: 0.04,
+    potSize: 'tenGo',
+    buildCut: buildChaleurRose,
   },
 };
 
@@ -364,9 +496,19 @@ function init(): void {
   const titleOverlay = document.querySelector('.title-overlay');
   const titleEnEl = document.getElementById('title-en');
   const titleJpEl = document.getElementById('title-jp');
+  const bloomStageBadgeEl = document.getElementById('bloom-stage-badge');
   const titleHintEl = document.querySelector('.title-hint');
   const modeSwitcherEl = document.querySelector('.mode-switcher');
-  const cultivarSwitcherEl = document.querySelector('.cultivar-switcher');
+  const cultivarPickerEl = document.getElementById('cultivar-picker');
+  const cultivarBarEl = document.querySelector('.cultivar-bar');
+  const cultivarTriggerEl = document.getElementById('cultivar-trigger') as HTMLButtonElement | null;
+  const cultivarCatalogEl = document.getElementById('cultivar-catalog');
+  const cultivarPrevBtn = document.getElementById('cultivar-prev') as HTMLButtonElement | null;
+  const cultivarNextBtn = document.getElementById('cultivar-next') as HTMLButtonElement | null;
+  const activeCultivarDotEl = document.getElementById('active-cultivar-dot');
+  const activeCultivarNameEl = document.getElementById('active-cultivar-name');
+  const activeCultivarCountEl = document.getElementById('active-cultivar-count');
+  const uiRestoreBtn = document.getElementById('ui-restore-btn') as HTMLButtonElement | null;
   const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-btn'));
   const cultivarButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>('.cultivar-btn')
@@ -380,7 +522,7 @@ function init(): void {
     const isTouch = window.matchMedia('(pointer: coarse)').matches;
     titleHintEl.textContent = isTouch
       ? '1本指で回転 · ピンチで拡大 · 2本指で移動'
-      : 'ドラッグで回転 · ホイールで拡大 · 右クリックでパン';
+      : 'ドラッグで回転 · ホイールで拡大 · ←/→ 品種切替 · H UI表示';
   }
   updateInteractionHint();
 
@@ -401,7 +543,8 @@ function init(): void {
     paramRose === 'pierreDeRonsard' ||
     paramRose === 'noibara' ||
     paramRose === 'hamanasu' ||
-    paramRose === 'silkRoad'
+    paramRose === 'silkRoad' ||
+    paramRose === 'chaleur'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');
@@ -499,7 +642,13 @@ function init(): void {
     mode: initialMode as DisplayMode,
     cultivar: initialCultivar as CultivarKey,
     bloom: initialBloom,
+    bloomTimelapse: false,
     autoRotate: false,
+    lightingScene: (initialBg === 'darkroom'
+      ? 'darkGallery'
+      : initialBg === 'gray'
+        ? 'neutralGray'
+        : 'studio') as LightingSceneKey,
     kelvin: 4900,
     keyIntensity: 3.35,
     keyAzimuth: 38, // degrees
@@ -508,6 +657,9 @@ function init(): void {
     rimIntensity: initialRim,
     background: initialBg as BackgroundKey,
   };
+  let uiHidden = false;
+  let timelapseDir = 1;
+  let timelapseHold = 0;
 
   // === Lights ===
   const keyLight = new THREE.DirectionalLight('#fff4e8', state.keyIntensity);
@@ -601,7 +753,8 @@ function init(): void {
               ? 0.94
               : state.cultivar === 'apricotChiffon' ||
                   state.cultivar === 'hamanasu' ||
-                  state.cultivar === 'silkRoad'
+                  state.cultivar === 'silkRoad' ||
+                  state.cultivar === 'chaleur'
                 ? 0.95
                 : 1.0;
     renderer.toneMappingExposure = baseExp * cultivarFactor;
@@ -629,8 +782,11 @@ function init(): void {
     if (modeSwitcherEl) {
       modeSwitcherEl.classList.toggle('light-bg', theme.isLight);
     }
-    if (cultivarSwitcherEl) {
-      cultivarSwitcherEl.classList.toggle('light-bg', theme.isLight);
+    if (cultivarBarEl) {
+      cultivarBarEl.classList.toggle('light-bg', theme.isLight);
+    }
+    if (cultivarCatalogEl) {
+      cultivarCatalogEl.classList.toggle('light-bg', theme.isLight);
     }
   }
 
@@ -723,8 +879,27 @@ function init(): void {
     }
   }
 
-  let modeController: ReturnType<GUI['add']> | null = null;
-  let cultivarController: ReturnType<GUI['add']> | null = null;
+  let bloomController: ReturnType<GUI['add']> | null = null;
+  let timelapseController: ReturnType<GUI['add']> | null = null;
+
+  function updateBloomBadge(): void {
+    if (bloomStageBadgeEl) {
+      bloomStageBadgeEl.textContent = formatBloomStageBadge(state.cultivar, state.bloom);
+    }
+  }
+
+  function setCatalogOpen(open: boolean): void {
+    if (!cultivarCatalogEl || !cultivarTriggerEl) return;
+    cultivarCatalogEl.hidden = !open;
+    cultivarTriggerEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function setUiHidden(hidden: boolean): void {
+    uiHidden = hidden;
+    document.body.classList.toggle('ui-hidden', hidden);
+    if (uiRestoreBtn) uiRestoreBtn.hidden = !hidden;
+    if (hidden) setCatalogOpen(false);
+  }
 
   function syncActiveAssembly(): void {
     const meta = CULTIVARS[state.cultivar];
@@ -756,8 +931,20 @@ function init(): void {
     if (titleJpEl) {
       titleJpEl.textContent = state.mode === 'potted' ? meta.pottedTitleJp : meta.titleJp;
     }
+    updateBloomBadge();
     document.title =
       state.mode === 'potted' ? `${meta.docTitle}（鉢植えモード）` : meta.docTitle;
+
+    if (activeCultivarDotEl) {
+      activeCultivarDotEl.className = `cultivar-dot ${meta.dotClass}`;
+    }
+    if (activeCultivarNameEl) {
+      activeCultivarNameEl.textContent = meta.labelJp;
+    }
+    if (activeCultivarCountEl) {
+      const idx = CULTIVAR_ORDER.indexOf(state.cultivar);
+      activeCultivarCountEl.textContent = `${idx + 1} / ${CULTIVAR_ORDER.length}`;
+    }
 
     modeButtons.forEach((btn) => {
       const isMatch = btn.dataset.mode === state.mode;
@@ -772,18 +959,25 @@ function init(): void {
       const isMatch = btn.dataset.cultivar === state.cultivar;
       btn.classList.toggle('active', isMatch);
       btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-      if (isMatch && isCompactMobile()) {
-        btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      }
     });
 
     updateExposure();
   }
 
-  function selectCultivar(key: CultivarKey, syncGui = true, animateCameraOnPotChange = true): void {
+  function selectCultivar(
+    key: CultivarKey,
+    useDefaultBloom = false,
+    animateCameraOnPotChange = true
+  ): void {
     if (!(key in CULTIVARS)) return;
     const prevPotSize = CULTIVARS[state.cultivar].potSize;
     state.cultivar = key;
+    if (useDefaultBloom) {
+      state.bloom = CULTIVARS[key].defaultBloom;
+      state.bloomTimelapse = false;
+      timelapseController?.updateDisplay();
+      bloomController?.updateDisplay();
+    }
     const nextPotSize = CULTIVARS[state.cultivar].potSize;
     syncActiveAssembly();
     if (state.mode === 'potted' && prevPotSize !== nextPotSize) {
@@ -794,12 +988,9 @@ function init(): void {
         snapToPreset('reset');
       }
     }
-    if (syncGui && cultivarController) {
-      cultivarController.updateDisplay();
-    }
   }
 
-  function selectMode(mode: DisplayMode, syncGui = true, animateCamera = true): void {
+  function selectMode(mode: DisplayMode, animateCamera = true): void {
     if (mode !== 'cut' && mode !== 'potted') return;
     const changed = state.mode !== mode;
     state.mode = mode;
@@ -816,28 +1007,71 @@ function init(): void {
         snapToPreset('reset');
       }
     }
+  }
 
-    if (syncGui && modeController) {
-      modeController.updateDisplay();
-    }
+  function stepCultivar(delta: number): void {
+    const curIdx = CULTIVAR_ORDER.indexOf(state.cultivar);
+    const nextIdx = (curIdx + delta + CULTIVAR_ORDER.length) % CULTIVAR_ORDER.length;
+    selectCultivar(CULTIVAR_ORDER[nextIdx], true, true);
   }
 
   modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const m = btn.dataset.mode as DisplayMode | undefined;
       if (m === 'cut' || m === 'potted') {
-        selectMode(m, true, true);
+        selectMode(m, true);
       }
     });
   });
+
+  cultivarTriggerEl?.addEventListener('click', () => {
+    const isOpen = cultivarCatalogEl ? !cultivarCatalogEl.hidden : false;
+    setCatalogOpen(!isOpen);
+  });
+
+  cultivarPrevBtn?.addEventListener('click', () => stepCultivar(-1));
+  cultivarNextBtn?.addEventListener('click', () => stepCultivar(1));
 
   cultivarButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const key = btn.dataset.cultivar as CultivarKey | undefined;
       if (key && key in CULTIVARS) {
-        selectCultivar(key, true);
+        selectCultivar(key, true, true);
+        setCatalogOpen(false);
       }
     });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (
+      cultivarCatalogEl &&
+      !cultivarCatalogEl.hidden &&
+      cultivarPickerEl &&
+      !cultivarPickerEl.contains(e.target as Node)
+    ) {
+      setCatalogOpen(false);
+    }
+  });
+
+  uiRestoreBtn?.addEventListener('click', () => setUiHidden(false));
+
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'Escape') {
+      setCatalogOpen(false);
+      if (uiHidden) setUiHidden(false);
+    } else if (e.key === 'ArrowLeft') {
+      stepCultivar(-1);
+    } else if (e.key === 'ArrowRight') {
+      stepCultivar(1);
+    } else if (e.key === 'h' || e.key === 'H') {
+      setUiHidden(!uiHidden);
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      state.bloomTimelapse = !state.bloomTimelapse;
+      timelapseController?.updateDisplay();
+    }
   });
 
   // Initial setup
@@ -850,43 +1084,36 @@ function init(): void {
     paramView && paramView in CUT_CAMERA_PRESETS ? paramView : 'reset'
   );
 
-  // === lil-gui Control Panel (top-right, collapsible) ===
+  // === lil-gui Control Panel (top-right, focused & uncluttered) ===
   const gui = new GUI({ title: '鑑賞コントロール' });
 
-  modeController = gui
-    .add(state, 'mode', {
-      '鉢植え (角深鉢)': 'potted',
-      切り花: 'cut',
-    })
-    .name('表示モード')
-    .onChange((val: DisplayMode) => {
-      selectMode(val, false, true);
-    });
-
-  cultivarController = gui
-    .add(state, 'cultivar', {
-      アプリコットシフォン: 'apricotChiffon',
-      エンチャンテッドピース: 'enchantedPeace',
-      クリスティアーナ: 'christiana',
-      クラバート: 'krabat',
-      '木花姫 さくや': 'sakuya',
-      'ザ セレスティアル': 'celestial',
-      リリエンタール: 'lilienthal',
-      ピエールドゥロンサール: 'pierreDeRonsard',
-      ノイバラ: 'noibara',
-      ハマナス: 'hamanasu',
-      シルクロード: 'silkRoad',
-    })
-    .name('品種')
-    .onChange((val: CultivarKey) => {
-      selectCultivar(val, false);
-    });
-
-  const bloomController = gui
+  bloomController = gui
     .add(state, 'bloom', 0, 1, 0.01)
     .name('開き具合 (つぼみ〜満開)')
     .onChange((val: number) => {
+      if (state.bloomTimelapse) {
+        state.bloomTimelapse = false;
+        timelapseController?.updateDisplay();
+      }
       activeRose?.setBloom(val);
+      updateBloomBadge();
+    });
+
+  timelapseController = gui
+    .add(state, 'bloomTimelapse')
+    .name('開花タイムラプス再生')
+    .onChange((playing: boolean) => {
+      if (playing && state.bloom > 0.96) {
+        state.bloom = 0.0;
+        timelapseDir = 1;
+        timelapseHold = 0.4;
+        activeRose?.setBloom(0.0);
+        bloomController?.updateDisplay();
+        updateBloomBadge();
+      } else if (playing) {
+        timelapseDir = 1;
+        timelapseHold = 0;
+      }
     });
 
   const camFolder = gui.addFolder('カメラ');
@@ -909,39 +1136,50 @@ function init(): void {
       controls.autoRotate = v;
     });
 
-  const lightFolder = gui.addFolder('メインライト');
-  lightFolder
-    .add(state, 'kelvin', 2200, 8000, 50)
-    .name('色温度 (K)')
-    .onChange(updateKeyLight);
-  lightFolder
-    .add(state, 'keyIntensity', 0, 6.0, 0.05)
-    .name('強度')
-    .onChange(updateKeyLight);
-  lightFolder
-    .add(state, 'keyAzimuth', -180, 180, 1)
-    .name('水平角 (°)')
-    .onChange(updateKeyLight);
-  lightFolder
-    .add(state, 'keyElevation', -15, 88, 1)
-    .name('仰角 (°)')
-    .onChange(updateKeyLight);
+  const sceneFolder = gui.addFolder('照明・背景');
+  let kelvinCtrl: ReturnType<GUI['add']>;
+  let keyIntCtrl: ReturnType<GUI['add']>;
+  let keyAzCtrl: ReturnType<GUI['add']>;
+  let keyElCtrl: ReturnType<GUI['add']>;
+  let ambCtrl: ReturnType<GUI['add']>;
+  let rimCtrl: ReturnType<GUI['add']>;
+  let bgController: ReturnType<GUI['add']>;
 
-  const fillFolder = gui.addFolder('環境光・リムライト');
-  fillFolder
-    .add(state, 'ambientIntensity', 0, 2.0, 0.02)
-    .name('環境光 強度')
-    .onChange(updateAmbientAndRim);
-  fillFolder
-    .add(state, 'rimIntensity', 0, 5.0, 0.05)
-    .name('リムライト 強度')
-    .onChange(updateAmbientAndRim);
+  sceneFolder
+    .add(state, 'lightingScene', {
+      '暖色スタジオ（標準）': 'studio',
+      朝のやわらか光: 'morning',
+      夕暮れゴールデン: 'goldenHour',
+      暗室スポットライト: 'darkGallery',
+      ニュートラルグレー: 'neutralGray',
+    })
+    .name('照明シーン')
+    .onChange((sceneKey: LightingSceneKey) => {
+      const p = LIGHTING_SCENES[sceneKey];
+      if (!p) return;
+      state.background = p.background;
+      state.kelvin = p.kelvin;
+      state.keyIntensity = p.keyIntensity;
+      state.keyAzimuth = p.keyAzimuth;
+      state.keyElevation = p.keyElevation;
+      state.ambientIntensity = p.ambientIntensity;
+      state.rimIntensity = p.rimIntensity;
+      updateKeyLight();
+      updateAmbientAndRim();
+      applyBackground(state.background);
+      kelvinCtrl.updateDisplay();
+      keyIntCtrl.updateDisplay();
+      keyAzCtrl.updateDisplay();
+      keyElCtrl.updateDisplay();
+      ambCtrl.updateDisplay();
+      rimCtrl.updateDisplay();
+      bgController.updateDisplay();
+    });
 
-  const bgFolder = gui.addFolder('背景');
-  const bgController = bgFolder
+  bgController = sceneFolder
     .add(state, 'background', {
-      暗室: 'darkroom',
       暖色スタジオ: 'warmStudio',
+      暗室: 'darkroom',
       グレー: 'gray',
     })
     .name('背景色')
@@ -949,19 +1187,58 @@ function init(): void {
       applyBackground(key);
     });
 
+  // Advanced manual lighting tucked into a collapsed sub-folder to keep default panel compact!
+  const advLightFolder = gui.addFolder('詳細ライティング');
+  kelvinCtrl = advLightFolder
+    .add(state, 'kelvin', 2200, 8000, 50)
+    .name('色温度 (K)')
+    .onChange(updateKeyLight);
+  keyIntCtrl = advLightFolder
+    .add(state, 'keyIntensity', 0, 6.0, 0.05)
+    .name('メイン光 強度')
+    .onChange(updateKeyLight);
+  keyAzCtrl = advLightFolder
+    .add(state, 'keyAzimuth', -180, 180, 1)
+    .name('水平角 (°)')
+    .onChange(updateKeyLight);
+  keyElCtrl = advLightFolder
+    .add(state, 'keyElevation', -15, 88, 1)
+    .name('仰角 (°)')
+    .onChange(updateKeyLight);
+  ambCtrl = advLightFolder
+    .add(state, 'ambientIntensity', 0, 2.0, 0.02)
+    .name('環境光 強度')
+    .onChange(updateAmbientAndRim);
+  rimCtrl = advLightFolder
+    .add(state, 'rimIntensity', 0, 5.0, 0.05)
+    .name('リムライト 強度')
+    .onChange(updateAmbientAndRim);
+  advLightFolder.close();
+
+  const viewActions = {
+    capturePng: () => {
+      renderer.render(scene, camera);
+      const link = document.createElement('a');
+      link.download = `${state.cultivar}-${state.mode}-${Math.round(state.bloom * 100)}.png`;
+      link.href = renderer.domElement.toDataURL('image/png');
+      link.click();
+    },
+    toggleUi: () => setUiHidden(true),
+  };
+  gui.add(viewActions, 'capturePng').name('画像を保存 (PNG)');
+  gui.add(viewActions, 'toggleUi').name('UIを隠す (H)');
+
   // On mobile viewports, start with lil-gui & sub-folders collapsed so the rose stays center-stage
   const paramGui = params.get('gui');
   if (isCompactMobile() && paramGui !== 'open') {
     camFolder.close();
-    lightFolder.close();
-    fillFolder.close();
-    bgFolder.close();
+    sceneFolder.close();
+    advLightFolder.close();
     gui.close();
   } else if (isCompactMobile() && paramGui === 'open') {
     camFolder.close();
-    lightFolder.close();
-    fillFolder.close();
-    bgFolder.close();
+    sceneFolder.close();
+    advLightFolder.close();
     gui.open();
   }
 
@@ -981,15 +1258,16 @@ function init(): void {
         bgController.updateDisplay();
       }
       if (opts.mode && (opts.mode === 'cut' || opts.mode === 'potted')) {
-        selectMode(opts.mode, true, false);
+        selectMode(opts.mode, false);
       }
       if (typeof opts.bloom === 'number') {
         state.bloom = Math.max(0, Math.min(1, opts.bloom));
         activeRose?.setBloom(state.bloom);
-        bloomController.updateDisplay();
+        bloomController?.updateDisplay();
+        updateBloomBadge();
       }
       if (opts.cultivar && opts.cultivar in CULTIVARS) {
-        selectCultivar(opts.cultivar, true, false);
+        selectCultivar(opts.cultivar, false, false);
       }
       if (opts.view && opts.view in CUT_CAMERA_PRESETS) {
         snapToPreset(opts.view);
@@ -1017,7 +1295,7 @@ function init(): void {
         viewport: { width: window.innerWidth, height: window.innerHeight, fov: Math.round(camera.fov * 10) / 10 },
         guiClosed: gui._closed,
         modeSwitcher: rectOf(modeSwitcherEl),
-        cultivarSwitcher: rectOf(cultivarSwitcherEl),
+        cultivarBar: rectOf(cultivarBarEl),
         lilGui: rectOf(gui.domElement),
         titleOverlay: rectOf(titleOverlay),
       };
@@ -1081,6 +1359,26 @@ function init(): void {
     animFrameId = requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
+
+    if (state.bloomTimelapse && activeRose) {
+      if (timelapseHold > 0) {
+        timelapseHold -= dt;
+      } else {
+        // Gentle bloom timelapse (~11s bud -> full bloom, ~6s return) so Chaleur's color & form morph shines!
+        const speed = timelapseDir > 0 ? 0.092 : 0.16;
+        state.bloom = Math.max(0, Math.min(1, state.bloom + timelapseDir * speed * dt));
+        activeRose.setBloom(state.bloom);
+        bloomController?.updateDisplay();
+        updateBloomBadge();
+        if (state.bloom >= 1) {
+          timelapseDir = -1;
+          timelapseHold = 1.6;
+        } else if (state.bloom <= 0) {
+          timelapseDir = 1;
+          timelapseHold = 0.9;
+        }
+      }
+    }
 
     if (state.mode === 'potted' && activePottedRose) {
       // Pot & obelisk stay 100% grounded; only the plant canopy sways gently in the breeze!

@@ -34,114 +34,164 @@
         </button>
       </div>
 
-      <nav class="cultivar-switcher" aria-label="品種選択">
-        <button
-          type="button"
-          class="cultivar-btn active"
-          data-cultivar="apricotChiffon"
-          aria-pressed="true"
-        >
-          <span class="cultivar-dot dot-apricot-chiffon" aria-hidden="true"></span>
-          <span class="cultivar-label">アプリコットシフォン</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="enchantedPeace"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-enchanted-peace" aria-hidden="true"></span>
-          <span class="cultivar-label">エンチャンテッドピース</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="christiana"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-christiana" aria-hidden="true"></span>
-          <span class="cultivar-label">クリスティアーナ</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="krabat"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-krabat" aria-hidden="true"></span>
-          <span class="cultivar-label">クラバート</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="sakuya"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-sakuya" aria-hidden="true"></span>
-          <span class="cultivar-label">木花姫 さくや</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="celestial"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-celestial" aria-hidden="true"></span>
-          <span class="cultivar-label">ザ セレスティアル</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="lilienthal"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-lilienthal" aria-hidden="true"></span>
-          <span class="cultivar-label">リリエンタール</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="pierreDeRonsard"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-pierre-de-ronsard" aria-hidden="true"></span>
-          <span class="cultivar-label">ピエールドゥロンサール</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="noibara"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-noibara" aria-hidden="true"></span>
-          <span class="cultivar-label">ノイバラ</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="hamanasu"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-hamanasu" aria-hidden="true"></span>
-          <span class="cultivar-label">ハマナス</span>
-        </button>
-        <button
-          type="button"
-          class="cultivar-btn"
-          data-cultivar="silkRoad"
-          aria-pressed="false"
-        >
-          <span class="cultivar-dot dot-silk-road" aria-hidden="true"></span>
-          <span class="cultivar-label">シルクロード</span>
-        </button>
-      </nav>
+      <div class="cultivar-picker" id="cultivar-picker">
+        <div class="cultivar-bar" role="group" aria-label="品種切り替え">
+          <button
+            type="button"
+            class="cultivar-nav-btn"
+            id="cultivar-prev"
+            aria-label="前の品種"
+            title="前の品種 (←)"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            class="cultivar-trigger"
+            id="cultivar-trigger"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >
+            <span class="cultivar-dot dot-apricot-chiffon" id="active-cultivar-dot" aria-hidden="true"></span>
+            <span class="cultivar-trigger-name" id="active-cultivar-name">アプリコットシフォン</span>
+            <span class="cultivar-trigger-count" id="active-cultivar-count">1 / 12</span>
+            <span class="cultivar-chevron" aria-hidden="true">▾</span>
+          </button>
+          <button
+            type="button"
+            class="cultivar-nav-btn"
+            id="cultivar-next"
+            aria-label="次の品種"
+            title="次の品種 (→)"
+          >
+            ›
+          </button>
+        </div>
+
+        <nav class="cultivar-catalog" id="cultivar-catalog" aria-label="品種一覧" hidden>
+          <div class="catalog-section">
+            <div class="catalog-heading">ロサオリエンティス</div>
+            <div class="catalog-grid">
+              <button type="button" class="cultivar-btn" data-cultivar="chaleur" aria-pressed="false">
+                <span class="cultivar-dot dot-chaleur" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">シャルール</span>
+                  <span class="cultivar-tag">中輪 · 色変化FL</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="silkRoad" aria-pressed="false">
+                <span class="cultivar-dot dot-silk-road" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">シルクロード</span>
+                  <span class="cultivar-tag">小中輪 · 繊細ロゼットS</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="celestial" aria-pressed="false">
+                <span class="cultivar-dot dot-celestial" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">ザ セレスティアル</span>
+                  <span class="cultivar-tag">中輪 · 宝珠弁FL</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="lilienthal" aria-pressed="false">
+                <span class="cultivar-dot dot-lilienthal" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">リリエンタール</span>
+                  <span class="cultivar-tag">中輪 · 藤色S</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="krabat" aria-pressed="false">
+                <span class="cultivar-dot dot-krabat" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">クラバート</span>
+                  <span class="cultivar-tag">中輪 · 黒赤剣弁FL</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="sakuya" aria-pressed="false">
+                <span class="cultivar-dot dot-sakuya" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">木花姫 さくや</span>
+                  <span class="cultivar-tag">小中輪 · 6号鉢Min</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div class="catalog-section">
+            <div class="catalog-heading">コルデス · メイアン</div>
+            <div class="catalog-grid">
+              <button type="button" class="cultivar-btn active" data-cultivar="apricotChiffon" aria-pressed="true">
+                <span class="cultivar-dot dot-apricot-chiffon" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">アプリコットシフォン</span>
+                  <span class="cultivar-tag">中輪 · 波状カップFL</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="enchantedPeace" aria-pressed="false">
+                <span class="cultivar-dot dot-enchanted-peace" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">エンチャンテッドピース</span>
+                  <span class="cultivar-tag">大輪 · 一輪咲きHT</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="christiana" aria-pressed="false">
+                <span class="cultivar-dot dot-christiana" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">クリスティアーナ</span>
+                  <span class="cultivar-tag">小中輪 · カップS</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="pierreDeRonsard" aria-pressed="false">
+                <span class="cultivar-dot dot-pierre-de-ronsard" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">ピエールドゥロンサール</span>
+                  <span class="cultivar-tag">大輪 · つるCL</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div class="catalog-section">
+            <div class="catalog-heading">日本原種</div>
+            <div class="catalog-grid">
+              <button type="button" class="cultivar-btn" data-cultivar="noibara" aria-pressed="false">
+                <span class="cultivar-dot dot-noibara" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">ノイバラ</span>
+                  <span class="cultivar-tag">極小輪 · 白一重Sp</span>
+                </span>
+              </button>
+              <button type="button" class="cultivar-btn" data-cultivar="hamanasu" aria-pressed="false">
+                <span class="cultivar-dot dot-hamanasu" aria-hidden="true"></span>
+                <span class="cultivar-meta">
+                  <span class="cultivar-label">ハマナス</span>
+                  <span class="cultivar-tag">大輪 · 紅紫一重Sp</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </div>
     </div>
 
     <div class="title-overlay" aria-hidden="true">
-      <div class="title-en" id="title-en">Apricot Chiffon</div>
+      <div class="title-row">
+        <div class="title-en" id="title-en">Apricot Chiffon</div>
+        <span class="bloom-stage-badge" id="bloom-stage-badge">開花 62%</span>
+      </div>
       <div class="title-jp" id="title-jp">コルデス — アプリコット〜桃の波状弁カップ咲き</div>
-      <div class="title-hint">ドラッグで回転 · ホイールで拡大 · 右クリックでパン</div>
+      <div class="title-hint">ドラッグで回転 · ホイールで拡大 · ←/→ 品種切替 · H UI表示</div>
     </div>
+
+    <button
+      type="button"
+      class="ui-restore-btn"
+      id="ui-restore-btn"
+      hidden
+      aria-label="UIを再表示"
+    >
+      UIを表示 (H)
+    </button>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -67,7 +67,8 @@ export function compileFlowerHeadStage(
   flowerHead: THREE.Group,
   setHeadBloom: (bloom: number) => void,
   disposeSource: () => void,
-  receptacleJoinY = -0.72
+  receptacleJoinY = -0.72,
+  syncDynamicColors = false
 ): FlowerHeadStage {
   const yShift = -receptacleJoinY;
 
@@ -288,8 +289,13 @@ export function compileFlowerHeadStage(
       if (!syncStatic && !bucket.hasDynamic) continue;
       const dstPosAttr = bucket.geometry.getAttribute('position') as THREE.BufferAttribute;
       const dstNormAttr = bucket.geometry.getAttribute('normal') as THREE.BufferAttribute;
+      const dstColAttr = syncDynamicColors
+        ? (bucket.geometry.getAttribute('color') as THREE.BufferAttribute | undefined)
+        : undefined;
       const dstPos = dstPosAttr.array as Float32Array;
       const dstNorm = dstNormAttr.array as Float32Array;
+      const dstCol = dstColAttr ? (dstColAttr.array as Float32Array) : null;
+      let colorsUpdated = false;
 
       for (const entry of bucket.entries) {
         if (!syncStatic && !entry.isDynamic) continue;
@@ -330,10 +336,22 @@ export function compileFlowerHeadStage(
           dstNorm[di + 1] = ny;
           dstNorm[di + 2] = -nx * sinY + nz * cosY;
         }
+
+        if (dstCol && entry.isDynamic) {
+          const srcColAttr = m.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
+          if (srcColAttr) {
+            const srcCol = srcColAttr.array as Float32Array;
+            dstCol.set(srcCol.subarray(0, vCount * 3), base);
+            colorsUpdated = true;
+          }
+        }
       }
 
       dstPosAttr.needsUpdate = true;
       dstNormAttr.needsUpdate = true;
+      if (dstColAttr && colorsUpdated) {
+        dstColAttr.needsUpdate = true;
+      }
       if (syncStatic) {
         bucket.geometry.computeBoundingSphere();
       }
