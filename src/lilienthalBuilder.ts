@@ -20,18 +20,23 @@ import {
 interface LilienthalPetalData {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
   index: number;
-  t: number; // 0 (inner wisteria heart) -> 1 (outer pale wisteria guard petal)
+  t: number; // 0 (deep wisteria-violet spiral heart) -> 1 (outer pointed mauve guard petal)
   angle: number; // golden angle azimuth
   widthScale: number;
   heightScale: number;
+  cupDepthScale: number;
   tipPointiness: number;
   twistOffset: number;
   rufflePhase: number;
+  ruffleFreq: number;
   ruffleAmp: number;
   tiltJitter: number;
   radialJitter: number;
-  cupJitter: number;
-  quarterBias: number; // subtle 4-lobed rosette clustering at full bloom
+  asymBias: number;
+  quarterPhase: number;
+  toneJitter: number;
+  mauveShift: number;
+  budBlushSeed: number;
   segsU: number;
   segsV: number;
 }
@@ -64,7 +69,8 @@ interface PistilSpec {
 }
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5)); // ~137.507764 deg
-const PETAL_COUNT = 50; // Lush double petal count for both structured semi-pointed bloom & full rosette
+const PETAL_COUNT = 78; // Lush ultra-double wavy rosette (matches Rose-no-Ie reference photos!)
+const SPINE_SAMPLES = 56;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -91,46 +97,69 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Evaluates the dynamic petal width profile of Rosa Orientis Progressio 'Lilienthal':
- * - In the semi-pointed phase (rosettePhase -> 0): crisp, formal triangular 剣弁 shoulders
- *   peaking near v = 0.58 and converging cleanly to a pointed star apex.
- * - As the bloom opens fully (rosettePhase -> 1): shoulders relax & broaden higher up
- *   (v ~ 0.67) and the apex softens into a plush, generous, softly rounded rosette petal!
+ * Rim-aligned petal coordinate mapping for Rosa Orientis Progressio 'Lilienthal' (リリエンタール):
+ * Traces the entire upper margin smoothly across all `segsU` segments (zero faceted corners!)
+ * while sculpting Lilienthal's signature dual identity:
+ * - Outer & mid petals in early/half bloom: crisp triangular 剣弁 apex (`pointedCusp`) that
+ *   forms unmistakable star points when the shoulders roll back.
+ * - Full bloom rosette: inner & mid petals soften into lush wavy scalloped rosette crowns,
+ *   while the outermost guard petals RETAIN distinct pointed star tips peeking around the rim!
  */
-function lilienthalPetalWidthProfile(v: number, t: number, rosettePhase: number): number {
-  const vv = clamp01(v);
-  const starFactor = smoothstep(0.24, 0.88, t);
+function evalLilienthalPetalCoords(
+  s: number,
+  v: number,
+  t: number,
+  bloom: number,
+  tipPointiness: number,
+  rufflePhase: number
+): { xNorm: number; vEff: number } {
+  const s2 = s * s;
+  const cosTerm = Math.max(0, Math.cos(s * Math.PI * 0.494));
 
-  const pointedPeakV = lerp(0.64, 0.58, starFactor);
-  const rosettePeakV = lerp(0.7, 0.66, starFactor);
-  const peakV = lerp(pointedPeakV, rosettePeakV, rosettePhase);
+  const semiEnvelope = smoothstep(0.14, 0.48, bloom) * (1 - smoothstep(0.62, 0.94, bloom));
+  const rosettePhase = smoothstep(0.56, 0.96, bloom);
+  const outerGuard = smoothstep(0.68, 0.94, t);
+  const starFactor = smoothstep(0.24, 0.84, t);
 
-  const claw = lerp(0.18, 0.24, starFactor) * Math.pow(1 - vv, 2.3);
+  // Sharp triangular cusp on semi-pointed petals; softens on inner rosette petals at full bloom
+  // while staying boldly pointed on the outermost guard petals (photos 1, 2, 3, 4 & 5)!
+  const cuspKeep = lerp(
+    semiEnvelope * 1.15 + smoothstep(0.12, 0.42, bloom) * 0.32,
+    lerp(0.14, 1.05, outerGuard),
+    rosettePhase
+  );
+  const cuspHeight =
+    Math.exp(-s2 * lerp(15.0, 8.8, outerGuard)) *
+    tipPointiness *
+    lerp(0.04, 0.32, starFactor) *
+    cuspKeep;
 
-  if (vv <= peakV) {
-    const f = vv / peakV;
-    const risePower = lerp(lerp(0.46, 0.54, starFactor), 0.42, rosettePhase);
-    const roundedRise = Math.pow(Math.sin(f * Math.PI * 0.5), risePower);
-    return Math.max(0, claw + roundedRise * lerp(0.96, 1.06, starFactor));
-  }
+  // Expressive wavy/frilled rim scallop on mid & inner rosette petals (photos 1, 2, 3, 5)
+  const wavyScallop =
+    (Math.sin(s * Math.PI * 3.4 + rufflePhase) * 0.036 +
+      Math.cos(s * Math.PI * 5.8 - rufflePhase * 0.7) * 0.02) *
+    smoothstep(0.24, 0.94, bloom) *
+    (1 - s2 * 0.62) *
+    (1 - outerGuard * 0.55);
 
-  const f = (vv - peakV) / (1 - peakV);
-  // Crisp semi-pointed upper flank (0.52..0.84) -> soft generous rounded rosette crown (0.34..0.44)
-  const pointedPower = lerp(0.5, 0.84, starFactor);
-  const rosettePower = lerp(0.32, 0.44, starFactor);
-  const power = lerp(pointedPower, rosettePower, rosettePhase);
+  // Fullness of rim shoulder: crisp triangular taper on star petals -> plush scalloped rosette crown
+  const cosExp = lerp(lerp(0.76, 1.12, starFactor), lerp(0.46, 0.92, outerGuard), rosettePhase);
+  const rimY = Math.max(
+    0.15,
+    0.15 + 0.85 * Math.pow(cosTerm, cosExp) + cuspHeight + wavyScallop
+  );
 
-  const flank = Math.pow(1 - f, power);
-  const crispTip = 1 - Math.pow(f, 3.0) * lerp(0.06, 0.0, rosettePhase) * starFactor;
-  return Math.max(0, flank * crispTip * lerp(0.96, 1.06, starFactor));
+  // Generous broad petal blade (matches wide star-petals in photo 4 & lush rosette waves in photo 3)
+  const widthArc = lerp(lerp(0.68, 0.75, starFactor), lerp(0.72, 0.77, t), rosettePhase);
+  const rimX = Math.sin(s * Math.PI * widthArc) / Math.sin(Math.PI * 0.74);
+
+  const vEff = v * rimY;
+  const xNorm = lerp(s * 0.17, rimX, Math.pow(v, lerp(0.64, 0.56, rosettePhase)));
+  return { xNorm, vEff };
 }
 
-/**
- * Creates a petal BufferGeometry with UVs and luminous wisteria-lilac vertex colors:
- * - Rich luminous wisteria-violet heart inside the layered center
- * - Smooth gradient outward into airy pastel wisteria margins
- */
-function createLilienthalPetalGeometry(t: number, segsU: number, segsV: number): THREE.BufferGeometry {
+/** Allocates a Lilienthal petal BufferGeometry (positions, dynamic UVs, dynamic vertex colors). */
+function createLilienthalPetalGeometry(segsU: number, segsV: number): THREE.BufferGeometry {
   const cols = segsU + 1;
   const rows = segsV + 1;
   const vertCount = cols * rows;
@@ -140,48 +169,13 @@ function createLilienthalPetalGeometry(t: number, segsU: number, segsV: number):
   const colors = new Float32Array(vertCount * 3);
   const indices: number[] = [];
 
-  const innerZone = 1 - smoothstep(0.08, 0.52, t);
-  const outerZone = smoothstep(0.6, 1.0, t);
-  const tmpColor = new THREE.Color();
-
   for (let j = 0; j < rows; j++) {
     const v = j / segsV;
     for (let i = 0; i < cols; i++) {
       const u = i / segsU;
-      const s = u * 2 - 1;
-      const absS = Math.abs(s);
       const idx = j * cols + i;
-
       uvs[idx * 2] = u;
       uvs[idx * 2 + 1] = v;
-
-      let r = lerp(0.95, 1.0, smoothstep(0.05, 0.62, v));
-      let g = lerp(0.9, 0.985, smoothstep(0.05, 0.65, v));
-      let b = lerp(0.97, 1.0, smoothstep(0.05, 0.6, v));
-
-      // Deep luminous wisteria-violet heart (stays vibrant even in tight rosette folds)
-      const heartDepth = innerZone * (1 - smoothstep(0.56, 0.96, v) * 0.45);
-      r = lerp(r, 0.92, heartDepth * 0.66);
-      g = lerp(g, 0.77, heartDepth * 0.74);
-      b = lerp(b, 0.98, heartDepth * 0.44);
-
-      // Gentle airy pale-lilac lightness along outer guard margins
-      const edgeMask = smoothstep(0.54, 0.98, Math.max(v, absS * 0.9));
-      const outerHalo = outerZone * edgeMask;
-      r = lerp(r, 0.99, outerHalo * 0.34);
-      g = lerp(g, 0.97, outerHalo * 0.32);
-      b = lerp(b, 1.0, outerHalo * 0.28);
-
-      // Luminous violet-tinted claw AO (prevents muddy gray shadows inside the 50-petal rosette)
-      const clawAO = lerp(0.84, 1.0, smoothstep(0.0, 0.32, v));
-      r *= lerp(clawAO, 1.0, 0.45);
-      g *= lerp(clawAO, 1.0, 0.25);
-      b *= lerp(clawAO, 1.0, 0.6);
-
-      tmpColor.setRGB(clamp01(r), clamp01(g), clamp01(b), THREE.SRGBColorSpace);
-      colors[idx * 3] = tmpColor.r;
-      colors[idx * 3 + 1] = tmpColor.g;
-      colors[idx * 3 + 2] = tmpColor.b;
     }
   }
 
@@ -203,281 +197,424 @@ function createLilienthalPetalGeometry(t: number, segsU: number, segsV: number):
   return geo;
 }
 
+const spineYBuf = new Float32Array(SPINE_SAMPLES + 1);
+const spineZBuf = new Float32Array(SPINE_SAMPLES + 1);
+const spinePhiBuf = new Float32Array(SPINE_SAMPLES + 1);
+const _tmpColor = new THREE.Color();
+
 /**
- * Updates a 'Lilienthal' (リリエンタール) petal with its signature 2-act bloom transformation:
+ * Updates both 3D morphology AND dynamic vertex coloration for one of 'Lilienthal's 78 petals
+ * across bloom 0.0 -> 1.0, faithfully matching the Rose-no-Ie reference photos:
  *
- * - bloom = 0.00: Structured, tidy semi-pointed wisteria bud with subtle green outer blush.
- * - bloom = 0.48..0.58: **半剣弁八重咲き (Formal Semi-Pointed Double)** —
- *     * Crisp rolled-back outer shoulders sculpting pointed star corners (`pointedEnvelope` peaks).
- *     * Neatly elevated inner spiral center with classic structured poise.
- * - bloom = 0.65..1.00: **おおらかなロゼット咲き (Generous Flat-Cupped Rosette)** —
- *     * Rolled pointed corners relax and unfurl into soft, rounded generous rosette petals.
- *     * Outer & mid petals open wide into an expansive, saucer-like multi-tiered wisteria rosette.
- *     * Inner ~22 petals settle lower and nest tightly in overlapping concentric & softly
- *       quartered folds over the heart (keeping a lush, dense rosette eye rather than flaring
- *       wide open to expose stamens!).
+ * - bloom = 0.00..0.14 (つぼみ): Plump rounded-ovoid bud (photo 5) with sage-green & muted
+ *   rust-rose blush on the outer guard petals tightly cupping the closed dome.
+ * - bloom = 0.34..0.58 (半剣弁八重咲き — photos 1 center, 4 top-left, 5 top-left):
+ *     * Tight, deep blue-wisteria spiral heart with zero hollow gap.
+ *     * Broad, wide-splayed outer petals whose shoulders roll crisply back into sharp
+ *       triangular star points!
+ *     * Mid petals already showing graceful undulating wavy rims.
+ * - bloom = 0.78..1.00 (超多弁波状ロゼット咲き — photos 1 lower-left, 2 right, 3 center, 5 lower-right):
+ *     * Plush, densely packed 78-petal flat-cushioned wavy rosette with subtle 4-to-5 lobed
+ *       quartered folds filling the entire face right out to the perimeter!
+ *     * Rich multi-frequency ruffled rims catching cool wisteria-lilac edge light against
+ *       deep mauve-violet crevice shadows.
+ *     * Outermost guard petals still retain distinct pointed star tips peeking out around
+ *       the ruffled rosette rim!
  */
-function updateLilienthalPetalGeometry(petal: LilienthalPetalData, bloom: number): void {
+function updateLilienthalPetalGeometryAndColor(petal: LilienthalPetalData, bloom: number): void {
   const {
     mesh,
     t,
+    angle,
     widthScale,
     heightScale,
+    cupDepthScale,
     tipPointiness,
     twistOffset,
     rufflePhase,
+    ruffleFreq,
     ruffleAmp,
     tiltJitter,
     radialJitter,
-    cupJitter,
-    quarterBias,
+    asymBias,
+    quarterPhase,
+    toneJitter,
+    mauveShift,
+    budBlushSeed,
     segsU,
     segsV,
   } = petal;
 
   const posAttr = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-  const arr = posAttr.array as Float32Array;
+  const colAttr = mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+  const uvAttr = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;
+  const posArr = posAttr.array as Float32Array;
+  const colArr = colAttr.array as Float32Array;
+  const uvArr = uvAttr.array as Float32Array;
 
   const cols = segsU + 1;
   const rows = segsV + 1;
 
-  // Phase curves:
-  // `semiPhase`: rises from bud (0.0) to structured semi-pointed double (0.55)
-  // `rosettePhase`: smoothly transitions from semi-pointed (0.60) into full generous rosette (1.0)
-  const semiPhase = smoothstep(0.0, 0.58, bloom);
-  const rosettePhase = smoothstep(0.58, 0.98, bloom);
-  const pointedEnvelope = smoothstep(0.14, 0.5, bloom) * (1 - smoothstep(0.6, 0.95, bloom));
+  // Phase curves
+  const semiPhase = smoothstep(0.0, 0.56, bloom);
+  const rosettePhase = smoothstep(0.54, 0.98, bloom);
+  const pointedEnvelope = smoothstep(0.16, 0.48, bloom) * (1 - smoothstep(0.62, 0.94, bloom));
+  const budBlushPhase = 1 - smoothstep(0.06, 0.46, bloom);
 
-  const heartFactor = 1 - smoothstep(0.18, 0.52, t);
-  const outerFactor = Math.pow(t, 1.0);
-  const starFactor = smoothstep(0.24, 0.86, t);
+  const innerHeart = 1 - smoothstep(0.0, 0.42, t);
+  const midZone = smoothstep(0.18, 0.52, t) * (1 - smoothstep(0.72, 0.94, t));
+  const outerGuard = smoothstep(0.68, 0.95, t);
+  const starFactor = smoothstep(0.24, 0.84, t);
+  const outerFactor = Math.pow(t, 0.96);
 
-  // Dimensions morph cleanly between the two forms:
-  // Semi-pointed phase: tall balanced inner petals (0.86..1.06) for a structured double silhouette
-  // Full rosette phase: compact folded inner rosette petals (0.58..0.82) framed by wide plush outer tiers (1.14)!
-  const semiHeight = lerp(0.86, 1.06, Math.pow(t, 0.85));
-  const rosetteHeight = lerp(0.56, 1.15, Math.pow(t, 0.72));
+  // Progressive opening: outer guard opens early for the dramatic star-bud silhouette (photo 4),
+  // while inner core stays tightly spiraled through mid bloom then blooms into a plush rosette!
+  const outerOpen = Math.pow(bloom, 0.72);
+  const midOpen = Math.pow(bloom, 0.88);
+  const coreOpen = smoothstep(0.36, 1.0, bloom);
+  const openBlend = lerp(
+    coreOpen,
+    lerp(midOpen, outerOpen, smoothstep(0.42, 0.86, t)),
+    smoothstep(0.08, 0.5, t)
+  );
+
+  // Balanced, dense cushion proportions:
+  // - Bud: strictly nested plump sphere (inner 0.46 -> outer 0.88) so zero inner petals poke through!
+  // - Semi-pointed: compact nested inner spiral (0.50..0.78) framed by bold star guard petals (0.98..1.14)
+  // - Full rosette: compact ruffled inner heart (0.43..0.68 — never crosses center to form a cage!)
+  //   seamlessly transitioning to plush wavy mid tiers (0.70..0.98) & pointed guard tips (1.02..1.12).
+  const budHeight = lerp(0.46, 0.88, Math.pow(t, 0.85));
+  const semiHeight = lerp(0.5, 1.14, Math.pow(t, 0.82));
+  const rosetteHeight = lerp(0.43, 1.1, Math.pow(t, 0.64));
   const height =
-    lerp(semiHeight, rosetteHeight, rosettePhase) *
-    heightScale *
-    lerp(0.9, 1.04, Math.min(1, bloom * 1.15));
+    lerp(lerp(budHeight, semiHeight, semiPhase), rosetteHeight, rosettePhase) * heightScale;
 
-  // Petals broaden generously as the semi-pointed shoulders relax into an expansive rosette
-  const semiMaxHalfW = lerp(0.32, 0.68, Math.pow(t, 0.68));
-  const rosetteMaxHalfW = lerp(0.36, 0.78, Math.pow(t, 0.62));
-  const maxHalfWidth = lerp(semiMaxHalfW, rosetteMaxHalfW, rosettePhase) * widthScale;
+  // Broad, generous petal blades so overlapping wavy edges read lush & substantial
+  const budHalfW = lerp(0.22, 0.56, Math.pow(t, 0.72));
+  const semiHalfW = lerp(0.24, 0.68, Math.pow(t, 0.68));
+  const rosetteHalfW = lerp(0.24, 0.68, Math.pow(t, 0.6));
+  const maxHalfWidth =
+    lerp(lerp(budHalfW, semiHalfW, semiPhase), rosetteHalfW, rosettePhase) * widthScale;
 
   // Receptacle attachment ring:
-  // In full rosette, inner petals STAY closely nestled near the center (r ~ 0.042..0.16)
-  // so the rosette eye stays richly packed & dense with zero hollow hole!
-  const budRBase = lerp(0.032, 0.24, Math.pow(t, 1.18));
-  const semiRBase = lerp(0.068, 0.275, Math.pow(t, 1.12));
-  const rosetteRBase = lerp(0.042, 0.315, Math.pow(t, 1.05));
+  // Cleanly nested radial progression keeps buds smooth, semi-pointed spirals tight with zero hole,
+  // and full rosettes densely packed without center cage clipping!
+  const budRBase = lerp(0.016, 0.248, Math.pow(t, 1.08));
+  const semiRBase = lerp(0.016, 0.262, Math.pow(t, 1.1));
+  const rosetteRBase = lerp(0.032, 0.312, Math.pow(t, 0.98));
   const rBase =
     lerp(lerp(budRBase, semiRBase, semiPhase), rosetteRBase, rosettePhase) + radialJitter;
 
-  // Center height settles smoothly downward from structured double -> flat-faced generous rosette!
-  const semiYBase = lerp(0.135, -0.032, Math.pow(t, 0.86));
-  const rosetteYBase = lerp(0.038, -0.056, Math.pow(t, 0.82));
-  const yBase = lerp(semiYBase, rosetteYBase, rosettePhase);
+  // Vertical dome nesting:
+  const budYBase = lerp(0.075, -0.024, Math.pow(t, 0.88));
+  const semiYBase = lerp(0.115, -0.048, Math.pow(t, 0.85));
+  const rosetteYBase = lerp(0.078, -0.095, Math.pow(t, 0.82));
+  const yBase = lerp(lerp(budYBase, semiYBase, semiPhase), rosetteYBase, rosettePhase);
 
-  // Spine tilt:
-  // - Bud: upright 0.06..0.34
-  // - Semi-pointed double (bloom ~ 0.55): tidy upright inner cone (0.09..0.48) + crisp splayed outer star (0.58..1.16)
-  // - Full rosette (bloom = 1.0): inner petals nest gently inward-to-half-open (0.22..0.88)
-  //   with subtle quartered rosette tilt modulation, while mid/outer petals spread wide & flat (0.92..1.52)!
-  const budTilt = lerp(0.06, 0.34, Math.pow(t, 1.26));
+  // Expressive 4-to-5 lobed quartered-rosette clustering at full bloom (photos 2, 3, 5)
+  // plus subtle organic polygonal spiral rhythm in semi-pointed bloom (breaks concentric uniformity!)
+  const semiSpiralWave =
+    Math.sin(angle * 3.0 + t * 5.2) * (1 - outerGuard * 0.5) * pointedEnvelope;
+  const quarterSwirl =
+    Math.sin(angle * 4.0 + quarterPhase + t * 2.2) *
+    (innerHeart * 0.92 + midZone * 0.52) *
+    smoothstep(0.46, 0.98, bloom);
+  const rosetteWaveCluster =
+    Math.sin(angle * 5.0 + rufflePhase * 0.7) * (0.35 + 0.65 * midZone) * rosettePhase;
+
+  // Spine tilt trajectory:
+  const budTilt = lerp(0.03, 0.34, Math.pow(t, 1.12));
   const semiTilt =
-    lerp(0.09, 0.52, smoothstep(0.0, 0.52, t)) +
-    smoothstep(0.36, 1.0, t) * lerp(0.22, 0.68, smoothstep(0.36, 1.0, t));
+    lerp(0.04, 0.44, smoothstep(0.0, 0.44, t)) +
+    smoothstep(0.36, 1.0, t) * lerp(0.2, 0.96, smoothstep(0.36, 1.0, t));
   const rosetteTilt =
-    lerp(0.22, 0.88, smoothstep(0.0, 0.5, t)) +
-    smoothstep(0.42, 1.0, t) * lerp(0.18, 0.64, smoothstep(0.42, 1.0, t)) +
-    quarterBias * rosettePhase * heartFactor * 0.14;
+    lerp(0.18, 0.78, smoothstep(0.0, 0.44, t)) +
+    smoothstep(0.35, 1.0, t) * lerp(0.24, 0.88, smoothstep(0.35, 1.0, t));
 
   const tilt =
     lerp(lerp(budTilt, semiTilt, semiPhase), rosetteTilt, rosettePhase) +
-    tiltJitter * (0.3 + 0.7 * bloom);
+    semiSpiralWave * 0.075 +
+    quarterSwirl * 0.16 +
+    rosetteWaveCluster * 0.095 +
+    tiltJitter * lerp(0.18, 1.15, bloom);
 
   // Spine curvature:
-  // - Semi-pointed: firm lower waist + clean outward lip curl at pointed tips
-  // - Full rosette: soft, cradling inward cup on inner & mid petals (包容力のあるロゼット),
-  //   with outer petals opening softly flat-to-slightly-cupped (not reflexing sharply downward!)
-  const semiBelly = lerp(0.22, 0.14, outerFactor) * lerp(1.0, 0.72, semiPhase);
-  const rosetteBelly = lerp(0.3, 0.18, outerFactor);
-  const bellyBulgeAngle = lerp(semiBelly, rosetteBelly, rosettePhase);
+  // - Bud: inner petals tuck deeper than outer shells so outer petals smoothly wrap a clean sphere!
+  // - Semi-pointed: tight upright spiral heart + crisp outward flare on star guard petals
+  // - Full rosette: gentle upright-cupped inner ruffled cushion (0.44 -> 0.14, never crosses center!)
+  const budBelly = lerp(0.24, 0.32, outerFactor);
+  const semiBelly = lerp(0.22, 0.14, outerFactor);
+  const rosetteBelly = lerp(0.24, 0.15, outerFactor);
+  const bellyBulgeAngle = lerp(lerp(budBelly, semiBelly, semiPhase), rosetteBelly, rosettePhase);
 
-  const semiUpperCup = lerp(0.46, 0.18, outerFactor) * lerp(1.04, 0.56, semiPhase);
-  const rosetteUpperCup = lerp(0.68, 0.24, outerFactor);
-  const upperCupAngle = lerp(semiUpperCup, rosetteUpperCup, rosettePhase);
+  const budUpperCup = lerp(1.18, 0.94, outerFactor);
+  const semiUpperCup = lerp(0.68, 0.18, outerFactor);
+  const rosetteUpperCup = lerp(0.44, 0.14, outerFactor);
+  const upperInwardCup =
+    lerp(lerp(budUpperCup, semiUpperCup, semiPhase), rosetteUpperCup, rosettePhase) *
+    cupDepthScale;
 
-  const semiLipCurl = lerp(0.12, 0.68, Math.pow(t, 1.08)) * lerp(0.14, 0.96, semiPhase);
-  const rosetteLipCurl = lerp(0.04, 0.34, Math.pow(t, 1.35));
+  const semiLipCurl = lerp(0.05, 0.68, Math.pow(t, 1.02)) * lerp(0.04, 1.0, semiPhase);
+  const rosetteLipCurl = lerp(0.1, 0.48, Math.pow(t, 1.12));
   const baseLipCurl = lerp(semiLipCurl, rosetteLipCurl, rosettePhase);
 
-  // Cross-sectional cup wrapping radius
-  const semiCupRadius = lerp(0.2, 0.84, Math.pow(t, 0.96)) * lerp(0.86, 1.28, semiPhase);
-  const rosetteCupRadius = lerp(0.22, 1.18, Math.pow(t, 0.88));
-  const baseCupRadius = lerp(semiCupRadius, rosetteCupRadius, rosettePhase);
+  // Transverse wrapping radius
+  const budCupRadius = lerp(0.12, 0.56, Math.pow(t, 0.94));
+  const semiCupRadius = lerp(0.13, 0.88, Math.pow(t, 0.94));
+  const rosetteCupRadius = lerp(0.15, 1.04, Math.pow(t, 0.88));
+  const baseCupRadius =
+    lerp(lerp(budCupRadius, semiCupRadius, semiPhase), rosetteCupRadius, rosettePhase) *
+    cupDepthScale;
 
-  const sy: number[] = new Array(rows);
-  const sz: number[] = new Array(rows);
-  const phiArr: number[] = new Array(rows);
-
-  const dv = 1 / segsV;
+  const dv = 1 / SPINE_SAMPLES;
   const segLen = height * dv;
   let curY = 0;
   let curZ = 0;
 
   const evalPhi = (vv: number): number => {
-    const cupPhase = smoothstep(0.08, 0.68, vv);
-    const lipPhase = Math.pow(smoothstep(0.54, 1.0, vv), 1.56);
-    return (
-      tilt +
-      bellyBulgeAngle * (1 - smoothstep(0.0, 0.42, vv)) -
-      upperCupAngle * Math.sin(cupPhase * Math.PI * 0.88) +
-      baseLipCurl * lipPhase
-    );
+    const belly = bellyBulgeAngle * (1 - smoothstep(0.0, 0.44, vv));
+    const cupIn = upperInwardCup * Math.pow(smoothstep(0.08, 0.92, vv), 1.06);
+    const lipOut = baseLipCurl * Math.pow(smoothstep(0.56, 1.0, vv), 1.44);
+    return tilt + belly - cupIn + lipOut;
   };
 
-  for (let j = 0; j < rows; j++) {
-    const v = j / segsV;
-    phiArr[j] = evalPhi(v);
-    sy[j] = curY;
-    sz[j] = curZ;
-    if (j < segsV) {
-      const phiMid = evalPhi(v + dv * 0.5);
+  for (let k = 0; k <= SPINE_SAMPLES; k++) {
+    const vv = k * dv;
+    spinePhiBuf[k] = evalPhi(vv);
+    spineYBuf[k] = curY;
+    spineZBuf[k] = curZ;
+    if (k < SPINE_SAMPLES) {
+      const phiMid = evalPhi(vv + dv * 0.5);
       curY += Math.cos(phiMid) * segLen;
       curZ += Math.sin(phiMid) * segLen;
     }
   }
 
+  const maxWrapAngle = lerp(1.36, 0.56, openBlend * outerFactor);
+  // Crisp spiral vortex in inner heart (photos 1 & 4) softening into organic quartered rosette swirl
+  const spiralTwist =
+    twistOffset *
+      lerp(1.05, 0.36, outerFactor) *
+      lerp(0.65, lerp(1.18, 0.82, rosettePhase), semiPhase) +
+    quarterSwirl * 0.24;
+
+  // Signature Lilienthal wavy ruffled margins (波状弁):
+  // Already graceful on mid petals in half-bloom (photos 1 & 4), becoming richly frilled & wavy
+  // across the inner/mid rosette in full bloom (photos 2, 3, 5) — breaks concentric circle uniformity!
+  const ruffleEnvelope =
+    lerp(0.02, 0.95, smoothstep(0.18, 0.54, bloom)) + rosettePhase * 1.45;
+  const ruffleZoneScale = lerp(0.82, 1.24, midZone) * (1 - outerGuard * 0.42);
+  const ruffleStrength = ruffleAmp * ruffleEnvelope * ruffleZoneScale;
+
+  // Dramatic star-point rolled shoulders (半剣弁の鋭い反り返り):
+  // Strong on mid & outer petals in semi-pointed phase (photos 1 & 4),
+  // and retained crisply on outermost guard petals in full rosette (photos 2, 3 & 5)!
+  const starRollKeep = lerp(
+    pointedEnvelope * lerp(0.36, 1.18, starFactor),
+    lerp(0.08, 0.88, outerGuard),
+    rosettePhase
+  );
+  const shoulderRollAmp = lerp(0.03, 0.25, Math.pow(t, 0.82)) * starRollKeep * height;
+
+  // Dynamic color parameters for this petal
+  const heartDepthWeight = 1 - smoothstep(0.04, 0.52, t);
+  const midColorWeight = smoothstep(0.16, 0.56, t) * (1 - smoothstep(0.76, 0.96, t));
+  const outerTintWeight = smoothstep(0.64, 1.0, t);
+
+  // Bud blush intensity on outermost guard petals (matches photo 5's greenish & dusky-rose buds!)
+  const localBudBlush =
+    budBlushPhase *
+    smoothstep(0.64, 0.94, t) *
+    (0.72 + 0.28 * Math.sin(budBlushSeed * 6.283));
+
   for (let j = 0; j < rows; j++) {
     const v = j / segsV;
-    const widthNorm = lilienthalPetalWidthProfile(v, t, rosettePhase);
-    const halfW = maxHalfWidth * widthNorm;
-
-    const spineY = sy[j];
-    const spineZ = sz[j];
-    const phi = phiArr[j];
-
-    const normY = -Math.sin(phi);
-    const normZ = Math.cos(phi);
-    const tanY = Math.cos(phi);
-    const tanZ = Math.sin(phi);
-
-    const cupRadius = baseCupRadius + v * lerp(0.08, 0.28, t) * lerp(0.6, 1.24, bloom);
-    const maxWrapAngle = lerp(1.52, 0.72, outerFactor) * lerp(1.06, 0.72, bloom);
-
-    // Rolled-back semi-pointed shoulders: STRONG in semi-pointed double phase,
-    // then gracefully relax as the petals unfurl into a soft, generous rosette!
-    const shoulderCurlV = Math.pow(smoothstep(0.44, 0.98, v), 1.5);
-    const shoulderCurlStrength =
-      lerp(0.04, 0.22, Math.pow(t, 0.9)) *
-      lerp(0.18, 1.0, pointedEnvelope) *
-      lerp(1.0, 0.2, rosettePhase) *
-      height;
-
-    const apexMask = Math.pow(smoothstep(0.56, 1.0, v), 1.38);
-
     for (let i = 0; i < cols; i++) {
       const u = i / segsU;
       const s = u * 2 - 1;
+      const absS = Math.abs(s);
       const s2 = s * s;
-      const smoothAbsS = Math.sqrt(s2 + 0.085) - Math.sqrt(0.085);
 
-      // Crisp pointed tip keel during semi-pointed phase -> softens smoothly into rounded rosette edge
-      const tipDome = Math.max(0, 1 - smoothAbsS * 1.15);
-      const tipLift =
-        apexMask *
-        tipDome *
-        tipPointiness *
-        lerp(0.015, 0.038, starFactor) *
-        (1 - rosettePhase * 0.72) *
-        height;
+      const { xNorm, vEff } = evalLilienthalPetalCoords(
+        s,
+        v,
+        t,
+        bloom,
+        tipPointiness,
+        rufflePhase
+      );
 
-      const arc = s * halfW;
-      const wrapScale = (0.78 + 0.22 * Math.sin(v * Math.PI * 0.9)) * (0.94 + cupJitter * 0.14);
-      const rawTheta = (arc / Math.max(0.11, cupRadius)) * wrapScale;
+      const fIdx = clamp01(vEff) * SPINE_SAMPLES;
+      const k0 = Math.min(SPINE_SAMPLES - 1, Math.floor(fIdx));
+      const frac = fIdx - k0;
+      const spineY = spineYBuf[k0] + (spineYBuf[k0 + 1] - spineYBuf[k0]) * frac;
+      const spineZ = spineZBuf[k0] + (spineZBuf[k0 + 1] - spineZBuf[k0]) * frac;
+      const phi = spinePhiBuf[k0] + (spinePhiBuf[k0 + 1] - spinePhiBuf[k0]) * frac;
+
+      const normY = -Math.sin(phi);
+      const normZ = Math.cos(phi);
+      const tanY = Math.cos(phi);
+      const tanZ = Math.sin(phi);
+
+      const cupRadius = baseCupRadius + vEff * lerp(0.06, 0.32, openBlend);
+      const arc = xNorm * maxHalfWidth;
+      const wrapScale = 0.84 + 0.16 * Math.sin(vEff * Math.PI * 0.9);
+      const rawTheta = (arc / Math.max(0.1, cupRadius)) * wrapScale;
       const thetaWrap = Math.max(-maxWrapAngle, Math.min(maxWrapAngle, rawTheta));
 
-      let px = Math.sin(thetaWrap) * cupRadius;
-      px = lerp(px, arc, starFactor * lerp(0.32, 0.46, rosettePhase) * lerp(0.3, 1.0, bloom));
+      let px = lerp(
+        Math.sin(thetaWrap) * cupRadius,
+        arc,
+        openBlend * outerFactor * lerp(0.32, 0.44, rosettePhase)
+      );
 
-      // Cup depth: cradles softly in rosette phase
+      const cupVertFade = smoothstep(0.05, 0.32, vEff);
       const cupDepth =
         -(1 - Math.cos(thetaWrap)) *
         cupRadius *
-        lerp(lerp(0.92, 0.48, outerFactor), lerp(0.98, 0.44, outerFactor), rosettePhase);
+        lerp(0.96, 0.36, openBlend * outerFactor) *
+        cupVertFade;
 
-      // Tight spiral pinch in semi-pointed bud -> softer rosette fold in full bloom
-      const conePinch = smoothstep(0.38, 1.0, v) * heartFactor * lerp(0.24, 0.12, rosettePhase);
-      px *= 1 - conePinch;
+      // Plump spherical bud closure at bloom = 0 (photo 5!) & tight inner spiral pinch in semi-pointed bloom
+      const budDomeHug =
+        Math.pow(smoothstep(0.24, 1.0, vEff), 1.05) * (1 - openBlend) * lerp(0.72, 0.56, outerFactor);
+      const spiralHeartPinch =
+        smoothstep(0.32, 1.0, vEff) * innerHeart * lerp(0.26, 0.08, rosettePhase);
+      px *= 1 - clamp01(budDomeHug + spiralHeartPinch * (1 - budDomeHug));
 
-      const marginRollBlend = lerp(s2, Math.pow(Math.max(0, smoothAbsS), 1.5), starFactor * 0.56);
-      const curlAngle =
-        marginRollBlend *
-        shoulderCurlV *
-        lerp(0.24, 0.9, t) *
-        lerp(0.22, 1.0, pointedEnvelope) *
-        lerp(1.0, 0.24, rosettePhase);
-      const flankBack = Math.sin(curlAngle) * shoulderCurlStrength * 0.62;
-      const flankOut = (1 - Math.cos(curlAngle)) * shoulderCurlStrength * 0.7;
+      // Subtle botanical asymmetry
+      px += asymBias * vEff * maxHalfWidth * 0.055;
 
-      const tipOutward =
-        Math.pow(smoothstep(0.7, 1.0, v), 1.6) *
-        tipDome *
-        lerp(0.008, 0.026, starFactor) *
-        pointedEnvelope *
+      // Rolled-back semi-pointed shoulders: curls flanks outward/backward so the central cusp points sharply!
+      const rollMaskV = Math.pow(smoothstep(0.46, 0.98, v), 1.45);
+      const shoulderRollOut = s2 * rollMaskV * shoulderRollAmp;
+      // Subtle forward/upward keel on the pointed apex itself
+      const apexKeel =
+        Math.exp(-s2 * 10.0) *
+        Math.pow(smoothstep(0.68, 1.0, v), 1.5) *
+        starRollKeep *
+        0.026 *
         height;
 
-      // Soft organic rosette petal wave emerges gently as the bloom opens into a lush rosette!
-      const edgeMask = Math.pow(v, 1.5) * (0.24 + 0.76 * s2);
-      const waveAmp = ruffleAmp * lerp(0.85, 2.0, rosettePhase);
+      // Multi-frequency organic wavy petal margins (波状弁フリル)
+      const edgeMask = Math.pow(v, 1.45) * smoothstep(0.24, 0.84, vEff);
       const ripple =
-        (Math.sin(s * 3.1 + rufflePhase + v * 2.0) * 0.72 +
-          Math.cos(s * 5.2 - rufflePhase * 0.8 + v * 1.4) * 0.28 * rosettePhase) *
-        waveAmp *
-        edgeMask *
-        (0.45 + 0.55 * outerFactor);
+        (Math.sin(s * ruffleFreq + rufflePhase + vEff * 2.1) * 0.68 +
+          Math.sin(s * ruffleFreq * 1.95 - rufflePhase * 1.2 + vEff * 2.8) * 0.38 +
+          Math.cos(s * ruffleFreq * 2.8 + rufflePhase * 0.6) * 0.18 * rosettePhase) *
+        ruffleStrength *
+        edgeMask;
 
-      const normalOffset = cupDepth + flankOut + tipOutward + ripple;
-      const tangentOffset = tipLift - flankBack * 0.34;
+      const normalDisp = cupDepth + shoulderRollOut + ripple;
+      const tangentDisp = apexKeel - shoulderRollOut * 0.22;
 
-      let finalX = px * (1 - curlAngle * 0.065 * outerFactor);
-      let finalY = spineY + normY * normalOffset + tanY * tangentOffset;
-      let finalZ = spineZ + normZ * normalOffset + tanZ * tangentOffset;
+      let finalX = px * (1 - s2 * rollMaskV * starRollKeep * 0.08);
+      let finalY = spineY + normY * normalDisp + tanY * tangentDisp;
+      let finalZ = spineZ + normZ * normalDisp + tanZ * tangentDisp;
 
-      // Graceful spiral nesting (shifts into soft rosette swirl at full bloom)
-      const spiralTwist =
-        twistOffset * v * lerp(0.88, 0.56, rosettePhase) * (0.65 + 0.35 * heartFactor);
-      const cosTw = Math.cos(spiralTwist);
-      const sinTw = Math.sin(spiralTwist);
-      const tx = finalX * cosTw - finalZ * sinTw;
-      const tz = finalX * sinTw + finalZ * cosTw;
-      finalX = tx;
-      finalZ = tz;
+      const twistAngle = spiralTwist * vEff;
+      if (Math.abs(twistAngle) > 1e-5) {
+        const cosTw = Math.cos(twistAngle);
+        const sinTw = Math.sin(twistAngle);
+        const tx = finalX * cosTw - finalZ * sinTw;
+        const tz = finalX * sinTw + finalZ * cosTw;
+        finalX = tx;
+        finalZ = tz;
+      }
 
-      const idx = (j * cols + i) * 3;
-      arr[idx] = finalX;
-      arr[idx + 1] = finalY + yBase;
-      arr[idx + 2] = finalZ + rBase;
+      const vIdx = j * cols + i;
+      const pIdx = vIdx * 3;
+      posArr[pIdx] = finalX;
+      posArr[pIdx + 1] = finalY + yBase;
+      posArr[pIdx + 2] = finalZ + rBase;
+
+      uvArr[vIdx * 2] = clamp01(0.5 + xNorm * 0.46);
+      uvArr[vIdx * 2 + 1] = clamp01(vEff);
+
+      // === Dynamic Per-Vertex Wisteria-Mauve Color & Sculptural Crevice Shading ===
+      const rimRibbon = smoothstep(0.68, 0.99, v) * (0.72 + 0.28 * (1 - absS * 0.32));
+      const clawDepth = Math.exp(-Math.pow(vEff / 0.44, 1.45));
+
+      // Base multiplier (kept moderate so textures never clip to white!)
+      let r = lerp(0.92, 0.99, outerTintWeight);
+      let g = lerp(0.89, 0.97, outerTintWeight);
+      let b = lerp(0.96, 1.0, outerTintWeight);
+
+      // Deep cool blue-wisteria heart (photos 1, 4 & 5: rich dark lavender-purple spiral eye!)
+      const coreStrength = heartDepthWeight * (1 - rimRibbon * 0.28);
+      r = lerp(r, 0.56, coreStrength * 0.78);
+      g = lerp(g, 0.43, coreStrength * 0.84);
+      b = lerp(b, 0.75, coreStrength * 0.6);
+
+      // Soft muted mauve richness in middle wavy rosette folds
+      r = lerp(r, 0.89, midColorWeight * 0.32);
+      g = lerp(g, 0.81, midColorWeight * 0.38);
+      b = lerp(b, 0.95, midColorWeight * 0.24);
+
+      // Deep cool-violet crevice ambient occlusion between the 78 densely packed petals!
+      // Preserves blue-violet saturation in shadows (never muddy gray, never washed out!)
+      const creviceOcclusion = lerp(0.46, 1.0, smoothstep(0.06, 0.8, vEff));
+      const innerCreviceBoost = lerp(0.7, 0.92, t);
+      const shadeMul = lerp(creviceOcclusion * innerCreviceBoost, 1.0, rimRibbon * 0.82);
+      r *= lerp(shadeMul, 1.0, 0.2);
+      g *= lerp(shadeMul, 1.0, 0.03);
+      b *= lerp(shadeMul, 1.0, 0.36);
+
+      // Extra velvety throat depth near claw of inner & mid petals
+      const throatMix = clawDepth * lerp(0.72, 0.24, t);
+      r = lerp(r, 0.46, throatMix * 0.62);
+      g = lerp(g, 0.34, throatMix * 0.7);
+      b = lerp(b, 0.62, throatMix * 0.48);
+
+      // Crisp cool-lilac / pale-mauve translucent petal rim highlight so every wavy fold pops!
+      const rimStrength = rimRibbon * lerp(0.28, 0.34, t);
+      r = lerp(r, 0.99, rimStrength);
+      g = lerp(g, 0.93, rimStrength);
+      b = lerp(b, 1.0, rimStrength);
+
+      // Authentic bud outer-petal blush (photo 5: pale celadon-green base + dusky antique-rose tips!)
+      if (localBudBlush > 0.01) {
+        const greenZone = (1 - smoothstep(0.18, 0.78, vEff)) * localBudBlush;
+        const rustRoseZone =
+          smoothstep(0.28, 0.95, vEff) *
+          (0.5 + 0.5 * Math.sin(s * 2.2 + budBlushSeed * 4.0) * 0.5 + 0.28) *
+          localBudBlush;
+        r = lerp(r, 0.7, greenZone * 0.78);
+        g = lerp(g, 0.8, greenZone * 0.72);
+        b = lerp(b, 0.54, greenZone * 0.82);
+
+        r = lerp(r, 0.74, rustRoseZone * 0.66);
+        g = lerp(g, 0.48, rustRoseZone * 0.7);
+        b = lerp(b, 0.5, rustRoseZone * 0.72);
+      }
+
+      // Subtle organic petal-to-petal tone & cool/mauve shift
+      r += toneJitter * 0.45 + mauveShift * 0.35;
+      g += toneJitter * 0.52 - mauveShift * 0.22;
+      b += toneJitter * 0.42 - mauveShift * 0.12;
+
+      _tmpColor.setRGB(clamp01(r), clamp01(g), clamp01(b), THREE.SRGBColorSpace);
+      colArr[pIdx] = _tmpColor.r;
+      colArr[pIdx + 1] = _tmpColor.g;
+      colArr[pIdx + 2] = _tmpColor.b;
     }
   }
 
   posAttr.needsUpdate = true;
+  colAttr.needsUpdate = true;
+  uvAttr.needsUpdate = true;
 }
 
 function getLilienthalReceptacleProfile(): THREE.Vector2[] {
   return [
-    new THREE.Vector2(0.064, -0.76),
-    new THREE.Vector2(0.084, -0.58),
-    new THREE.Vector2(0.135, -0.44),
-    new THREE.Vector2(0.24, -0.28),
-    new THREE.Vector2(0.304, -0.15),
-    new THREE.Vector2(0.286, -0.055),
-    new THREE.Vector2(0.215, -0.005),
-    new THREE.Vector2(0.08, 0.005),
+    new THREE.Vector2(0.064, -0.74),
+    new THREE.Vector2(0.086, -0.56),
+    new THREE.Vector2(0.145, -0.42),
+    new THREE.Vector2(0.248, -0.27),
+    new THREE.Vector2(0.312, -0.14),
+    new THREE.Vector2(0.292, -0.052),
+    new THREE.Vector2(0.218, -0.005),
+    new THREE.Vector2(0.08, 0.004),
     new THREE.Vector2(0.0, 0.0),
   ];
 }
@@ -521,33 +658,34 @@ function updateSepalGeometry(sepal: SepalData, bloom: number): void {
   const cols = segsU + 1;
   const rows = segsV + 1;
 
-  const length = 1.24 * lengthScale;
-  const maxHalfW = 0.135 * widthScale;
+  // Plump, broad-based sepals cupping the spherical bud and flaring cleanly outward (photo 5!)
+  const length = 1.16 * lengthScale;
+  const maxHalfW = 0.155 * widthScale;
 
-  const baseTilt = lerp(0.22, 2.04, Math.pow(bloom, 0.72));
-  const extraCurl = lerp(0.22, 1.22, bloom) + curlJitter;
+  const baseTilt = lerp(0.32, 2.08, Math.pow(bloom, 0.68));
+  const extraCurl = lerp(0.18, 1.24, bloom) + curlJitter;
 
   for (let j = 0; j < rows; j++) {
     const v = j / segsV;
     const baseBlend = smoothstep(0.0, 0.14, v);
     const bodyWidth =
-      Math.pow(1 - v, 0.96) * (0.58 + 0.54 * Math.sin(Math.pow(v, 0.72) * Math.PI * 0.88));
-    const barb = Math.exp(-Math.pow((v - 0.5) / 0.07, 2)) * 0.19;
+      Math.pow(1 - v, 0.94) * (0.6 + 0.52 * Math.sin(Math.pow(v, 0.7) * Math.PI * 0.88));
+    const barb = Math.exp(-Math.pow((v - 0.5) / 0.07, 2)) * 0.18;
     const halfW =
       maxHalfW *
-      (lerp(0.46, 1.0, baseBlend) * bodyWidth + barb * (1 - v * 0.5)) *
+      (lerp(0.5, 1.0, baseBlend) * bodyWidth + barb * (1 - v * 0.5)) *
       (v > 0.96 ? (1 - v) / 0.04 : 1);
 
     const segAngle = baseTilt + Math.pow(v, 1.4) * extraCurl;
-    const sCurve = Math.sin(v * Math.PI * 1.1) * 0.044 * lerp(0.18, 1.0, bloom);
+    const sCurve = Math.sin(v * Math.PI * 1.1) * 0.042 * lerp(0.18, 1.0, bloom);
 
-    const urnR = lerp(0.3, 0.31, baseBlend);
+    const urnR = lerp(0.305, 0.315, baseBlend);
     const spineR =
       urnR +
       Math.sin(segAngle * 0.8) * (v * length * 0.78) +
       Math.pow(v, 1.95) * lerp(0.04, 0.21, bloom);
     const spineY =
-      lerp(-0.16, -0.135, baseBlend) +
+      lerp(-0.155, -0.13, baseBlend) +
       Math.cos(segAngle * 0.92) * (v * length * 0.84) -
       Math.pow(v, 2.3) * lerp(0.0, 0.28, bloom) +
       sCurve;
@@ -556,8 +694,8 @@ function updateSepalGeometry(sepal: SepalData, bloom: number): void {
       const u = i / segsU;
       const s = u * 2 - 1;
       const px = s * halfW;
-      const keel = (1 - Math.abs(s)) * 0.019 * (1 - v * 0.6);
-      const cup = -s * s * 0.034 * (1 - v * 0.45);
+      const keel = (1 - Math.abs(s)) * 0.02 * (1 - v * 0.6);
+      const cup = -s * s * 0.036 * (1 - v * 0.45);
       const pz = spineR + cup - keel;
       const py = spineY;
 
@@ -790,7 +928,7 @@ function createLilienthalMaterials(maxAnisotropy: number): LilienthalMaterials {
   const textureSets: ProceduralTextureSet[] = [];
 
   const innerTex = createLilienthalPetalTextures(maxAnisotropy, {
-    whorlFactor: 0.08,
+    whorlFactor: 0.06,
     seedOffset: 0,
   });
   const midTex = createLilienthalPetalTextures(maxAnisotropy, {
@@ -798,7 +936,7 @@ function createLilienthalMaterials(maxAnisotropy: number): LilienthalMaterials {
     seedOffset: 31,
   });
   const outerTex = createLilienthalPetalTextures(maxAnisotropy, {
-    whorlFactor: 0.94,
+    whorlFactor: 0.92,
     seedOffset: 67,
   });
   const sepalTextures = createSepalTextures(maxAnisotropy);
@@ -806,112 +944,115 @@ function createLilienthalMaterials(maxAnisotropy: number): LilienthalMaterials {
   const stemTextures = createStemTextures(maxAnisotropy);
   textureSets.push(innerTex, midTex, outerTex, sepalTextures, leafTextures, stemTextures);
 
-  // Substantial, long-lasting wisteria-lavender petals with luminous inner violet glow
+  // Authentic velvety-satin wisteria-mauve petals with restrained emissive so deep crevice shadows
+  // carve out every ruffled fold (matching the rich cool-wisteria depth in the reference photos!)
   const petalBands: THREE.MeshPhysicalMaterial[] = [
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#ffffff'),
       map: innerTex.map,
       bumpMap: innerTex.bumpMap,
-      bumpScale: 0.014,
+      bumpScale: 0.015,
       roughnessMap: innerTex.roughnessMap,
       roughness: 1.0,
       metalness: 0.0,
       vertexColors: true,
-      emissive: new THREE.Color('#9658b2'),
-      emissiveIntensity: 0.22,
-      sheen: 0.68,
-      sheenColor: new THREE.Color('#efd4ff'),
-      sheenRoughness: 0.48,
-      clearcoat: 0.09,
-      clearcoatRoughness: 0.46,
+      emissive: new THREE.Color('#4a2d68'),
+      emissiveIntensity: 0.045,
+      sheen: 0.56,
+      sheenColor: new THREE.Color('#d9c2eb'),
+      sheenRoughness: 0.56,
+      clearcoat: 0.03,
+      clearcoatRoughness: 0.58,
       side: THREE.DoubleSide,
     }),
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#ffffff'),
       map: midTex.map,
       bumpMap: midTex.bumpMap,
-      bumpScale: 0.014,
+      bumpScale: 0.015,
       roughnessMap: midTex.roughnessMap,
       roughness: 1.0,
       metalness: 0.0,
       vertexColors: true,
-      emissive: new THREE.Color('#ac7cc2'),
-      emissiveIntensity: 0.14,
-      sheen: 0.64,
-      sheenColor: new THREE.Color('#f4e2ff'),
-      sheenRoughness: 0.5,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.48,
+      emissive: new THREE.Color('#5a3e78'),
+      emissiveIntensity: 0.028,
+      sheen: 0.52,
+      sheenColor: new THREE.Color('#e2d0f0'),
+      sheenRoughness: 0.58,
+      clearcoat: 0.03,
+      clearcoatRoughness: 0.6,
       side: THREE.DoubleSide,
     }),
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#ffffff'),
       map: outerTex.map,
       bumpMap: outerTex.bumpMap,
-      bumpScale: 0.013,
+      bumpScale: 0.014,
       roughnessMap: outerTex.roughnessMap,
       roughness: 1.0,
       metalness: 0.0,
       vertexColors: true,
-      emissive: new THREE.Color('#bea4cc'),
-      emissiveIntensity: 0.09,
-      sheen: 0.6,
-      sheenColor: new THREE.Color('#f8eeff'),
-      sheenRoughness: 0.52,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.5,
+      emissive: new THREE.Color('#685082'),
+      emissiveIntensity: 0.016,
+      sheen: 0.48,
+      sheenColor: new THREE.Color('#e8daf2'),
+      sheenRoughness: 0.6,
+      clearcoat: 0.025,
+      clearcoatRoughness: 0.62,
       side: THREE.DoubleSide,
     }),
   ];
   materials.push(...petalBands);
 
+  // Healthy dark-emerald semi-glossy leaves (photos 4 & 5)
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e7eee0'),
+    color: new THREE.Color('#dde8d4'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.017,
+    bumpScale: 0.018,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.0,
-    specularIntensity: 0.24,
-    specularColor: new THREE.Color('#d8e3c7'),
-    reflectivity: 0.2,
-    sheen: 0.18,
-    sheenColor: new THREE.Color('#628a4a'),
-    sheenRoughness: 0.76,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.44,
+    specularIntensity: 0.34,
+    specularColor: new THREE.Color('#d8e6c8'),
+    reflectivity: 0.28,
+    sheen: 0.14,
+    sheenColor: new THREE.Color('#4f783b'),
+    sheenRoughness: 0.72,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);
 
   const stemMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e2eed8'),
+    color: new THREE.Color('#dce9d0'),
     map: stemTextures.map,
     bumpMap: stemTextures.bumpMap,
     bumpScale: 0.01,
     roughnessMap: stemTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.08,
-    clearcoatRoughness: 0.54,
+    clearcoat: 0.09,
+    clearcoatRoughness: 0.52,
     reflectivity: 0.24,
     side: THREE.FrontSide,
   });
   materials.push(stemMaterial);
 
   const sepalMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e0ecd8'),
+    color: new THREE.Color('#d8e6cc'),
     map: sepalTextures.map,
     bumpMap: sepalTextures.bumpMap,
     bumpScale: 0.016,
     roughnessMap: sepalTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.03,
+    clearcoat: 0.04,
     reflectivity: 0.16,
     sheen: 0.25,
-    sheenColor: new THREE.Color('#cedecc'),
-    sheenRoughness: 0.82,
+    sheenColor: new THREE.Color('#c8d8c2'),
+    sheenRoughness: 0.8,
     side: THREE.DoubleSide,
   });
   materials.push(sepalMaterial);
@@ -925,50 +1066,52 @@ function createLilienthalMaterials(maxAnisotropy: number): LilienthalMaterials {
   });
   materials.push(thornMaterial);
 
+  // Subtle muted amber-gold stamens tucked deep inside the fully opened rosette (photo 5)
   const filamentMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#ecc668'),
-    emissive: new THREE.Color('#42300c'),
-    emissiveIntensity: 0.25,
-    roughness: 0.52,
+    color: new THREE.Color('#b88c38'),
+    emissive: new THREE.Color('#2c1c06'),
+    emissiveIntensity: 0.16,
+    roughness: 0.56,
     metalness: 0.02,
   });
   materials.push(filamentMat);
 
   const antherMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#ffffff'),
-    emissive: new THREE.Color('#50360c'),
-    emissiveIntensity: 0.34,
-    roughness: 0.78,
+    emissive: new THREE.Color('#342208'),
+    emissiveIntensity: 0.22,
+    roughness: 0.8,
     metalness: 0.0,
-    sheen: 0.65,
-    sheenColor: new THREE.Color('#fae298'),
-    sheenRoughness: 0.52,
+    sheen: 0.55,
+    sheenColor: new THREE.Color('#d8b868'),
+    sheenRoughness: 0.55,
   });
   materials.push(antherMat);
 
   const pistilStyleMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e0daa2'),
-    emissive: new THREE.Color('#2c260e'),
-    emissiveIntensity: 0.18,
-    roughness: 0.52,
+    color: new THREE.Color('#b6a874'),
+    emissive: new THREE.Color('#221c0a'),
+    emissiveIntensity: 0.12,
+    roughness: 0.56,
     metalness: 0.0,
   });
   materials.push(pistilStyleMat);
 
   const pistilStigmaMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#eccb72'),
-    emissive: new THREE.Color('#42300e'),
-    emissiveIntensity: 0.28,
-    roughness: 0.44,
+    color: new THREE.Color('#c4a454'),
+    emissive: new THREE.Color('#2c2008'),
+    emissiveIntensity: 0.18,
+    roughness: 0.48,
     metalness: 0.0,
   });
   materials.push(pistilStigmaMat);
 
+  // Dark muted plum-olive disc so even deep inside tight folds no bright yellow spot peeks out!
   const discMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#bfa258'),
-    emissive: new THREE.Color('#3e3010'),
-    emissiveIntensity: 0.26,
-    roughness: 0.85,
+    color: new THREE.Color('#5a4654'),
+    emissive: new THREE.Color('#221428'),
+    emissiveIntensity: 0.12,
+    roughness: 0.88,
     metalness: 0.0,
   });
   materials.push(discMat);
@@ -1015,10 +1158,10 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
   for (let i = 0; i < PETAL_COUNT; i++) {
     const t = i / (PETAL_COUNT - 1);
     const angle = i * GOLDEN_ANGLE;
-    const geo = createLilienthalPetalGeometry(t, segsU, segsV);
+    const geo = createLilienthalPetalGeometry(segsU, segsV);
     geometries.push(geo);
 
-    const bandIdx = t < 0.36 ? 0 : t < 0.72 ? 1 : 2;
+    const bandIdx = t < 0.34 ? 0 : t < 0.7 ? 1 : 2;
     const mesh = new THREE.Mesh(geo, mats.petalBands[bandIdx]);
     mesh.name = `LilienthalPetal_${i}`;
     mesh.rotation.y = angle;
@@ -1031,16 +1174,21 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
       index: i,
       t,
       angle,
-      widthScale: 0.94 + rng() * 0.12,
+      widthScale: 0.93 + rng() * 0.14,
       heightScale: 0.95 + rng() * 0.1,
-      tipPointiness: 0.88 + t * 0.4 + rng() * 0.14,
-      twistOffset: 0.15 * (1 - t) + 0.02 + (rng() - 0.5) * 0.04,
+      cupDepthScale: 0.92 + rng() * 0.16,
+      tipPointiness: 0.86 + t * 0.34 + rng() * 0.18,
+      twistOffset: 0.24 * (1 - t * 0.72) + (rng() - 0.5) * 0.05,
       rufflePhase: rng() * Math.PI * 2,
-      ruffleAmp: 0.005 + rng() * 0.007,
-      tiltJitter: (rng() - 0.5) * 0.028,
-      radialJitter: (rng() - 0.5) * 0.006,
-      cupJitter: (rng() - 0.5) * 0.04,
-      quarterBias: Math.sin(angle * 4.0 + 0.6),
+      ruffleFreq: 3.5 + rng() * 2.4,
+      ruffleAmp: 0.02 + rng() * 0.02,
+      tiltJitter: (rng() - 0.5) * 0.048,
+      radialJitter: (rng() - 0.5) * 0.005,
+      asymBias: (rng() - 0.5) * 2.0,
+      quarterPhase: 0.5 + (i % 4) * 0.12 + (rng() - 0.5) * 0.25,
+      toneJitter: (rng() - 0.5) * 0.085,
+      mauveShift: (rng() - 0.5) * 0.065,
+      budBlushSeed: rng(),
       segsU,
       segsV,
     });
@@ -1056,11 +1204,11 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
   receptacleMesh.receiveShadow = true;
   flowerHead.add(receptacleMesh);
 
-  const discGeo = new THREE.CylinderGeometry(0.24, 0.18, 0.085, lod.lowPolyStamen ? 14 : 26);
+  const discGeo = new THREE.CylinderGeometry(0.16, 0.12, 0.065, lod.lowPolyStamen ? 12 : 22);
   geometries.push(discGeo);
   const discMesh = new THREE.Mesh(discGeo, mats.discMat);
   discMesh.name = 'NectarDisc';
-  discMesh.position.set(0, 0.012, 0);
+  discMesh.position.set(0, -0.005, 0);
   flowerHead.add(discMesh);
 
   const stamenGroup = new THREE.Group();
@@ -1074,17 +1222,17 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
     stamenSpecs.push({
       angle: i * GOLDEN_ANGLE + (rng() - 0.5) * 0.12,
       ringFrac: frac,
-      height: lerp(0.14, 0.22, frac) * (0.9 + rng() * 0.2),
+      height: lerp(0.11, 0.17, frac) * (0.9 + rng() * 0.2),
       leanJitter: (rng() - 0.5) * 0.12,
       swayJitter: (rng() - 0.5) * 0.08,
-      antherScale: 0.8 + rng() * 0.28,
+      antherScale: 0.78 + rng() * 0.26,
       colorShade: rng(),
     });
   }
 
   const filamentGeo = new THREE.CylinderGeometry(
-    0.0036,
-    0.006,
+    0.0034,
+    0.0056,
     1.0,
     lod.lowPolyStamen ? 4 : 6
   );
@@ -1092,8 +1240,8 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
   geometries.push(filamentGeo);
 
   const antherGeo = lod.lowPolyStamen
-    ? new THREE.IcosahedronGeometry(0.013, 0)
-    : new THREE.CapsuleGeometry(0.012, 0.014, 5, 8);
+    ? new THREE.IcosahedronGeometry(0.012, 0)
+    : new THREE.CapsuleGeometry(0.011, 0.013, 5, 8);
   antherGeo.scale(1.14, 0.84, 0.95);
   geometries.push(antherGeo);
 
@@ -1107,9 +1255,9 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
   for (let i = 0; i < STAMEN_COUNT; i++) {
     const s = stamenSpecs[i].colorShade;
     tmpColor.setRGB(
-      lerp(0.94, 0.99, s),
       lerp(0.76, 0.88, s),
-      lerp(0.32, 0.48, s),
+      lerp(0.56, 0.7, s),
+      lerp(0.18, 0.3, s),
       THREE.SRGBColorSpace
     );
     antherInst.setColorAt(i, tmpColor);
@@ -1123,22 +1271,22 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
     const f = i / Math.max(1, PISTIL_COUNT);
     pistilSpecs.push({
       angle: i * GOLDEN_ANGLE * 1.05,
-      radius: Math.sqrt(f) * 0.04,
-      height: lerp(0.14, 0.19, rng()),
-      lean: Math.sqrt(f) * 0.12 + (rng() - 0.5) * 0.04,
+      radius: Math.sqrt(f) * 0.032,
+      height: lerp(0.11, 0.15, rng()),
+      lean: Math.sqrt(f) * 0.1 + (rng() - 0.5) * 0.04,
     });
   }
   const styleGeo = new THREE.CylinderGeometry(
-    0.004,
-    0.0058,
+    0.0038,
+    0.0054,
     1.0,
     lod.lowPolyStamen ? 4 : 6
   );
   styleGeo.translate(0, 0.5, 0);
   geometries.push(styleGeo);
   const stigmaGeo = lod.lowPolyStamen
-    ? new THREE.IcosahedronGeometry(0.009, 0)
-    : new THREE.SphereGeometry(0.009, 8, 6);
+    ? new THREE.IcosahedronGeometry(0.0085, 0)
+    : new THREE.SphereGeometry(0.0085, 8, 6);
   stigmaGeo.scale(1.1, 0.72, 1.1);
   geometries.push(stigmaGeo);
 
@@ -1188,22 +1336,22 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
   const yUp = new THREE.Vector3(0, 1, 0);
 
   function updateStamensAndPistils(bloom: number, buffer: SphericalShellBuffer): number {
-    // Rosette full bloom keeps a dense, tucked-in floral heart; stamens stay nestled deep inside
-    const stamenSpread = smoothstep(0.84, 1.0, bloom);
-    const heightScale = lerp(0.55, 0.85, smoothstep(0.75, 1.0, bloom));
+    // Only faintly peeks deep inside the fully opened rosette eye (photo 5 lower-right)
+    const stamenSpread = smoothstep(0.9, 1.0, bloom);
+    const heightScale = lerp(0.5, 0.8, smoothstep(0.86, 1.0, bloom));
     let clampedCount = 0;
 
-    stamenGroup.visible = bloom > 0.78;
+    stamenGroup.visible = bloom > 0.88;
 
     for (let i = 0; i < STAMEN_COUNT; i++) {
       const sp = stamenSpecs[i];
-      const baseR = lerp(0.016, lerp(0.024, 0.048, sp.ringFrac), stamenSpread);
+      const baseR = lerp(0.012, lerp(0.02, 0.04, sp.ringFrac), stamenSpread);
       const bx = Math.sin(sp.angle) * baseR;
       const bz = Math.cos(sp.angle) * baseR;
-      const by = 0.048;
+      const by = 0.032;
 
       const lean =
-        lerp(0.03, lerp(0.08, 0.24, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
+        lerp(0.03, lerp(0.08, 0.2, sp.ringFrac), stamenSpread) + sp.leanJitter * stamenSpread;
       const dirAngle = sp.angle + sp.swayJitter;
       dummyDir
         .set(
@@ -1219,7 +1367,7 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
       const innerBound = buffer.sampleMinRho(dummyTip.x, dummyTip.y, dummyTip.z, 1);
       if (innerBound < 1e5) {
         const tipRad = buffer.getPointRadius(dummyTip.x, dummyTip.y, dummyTip.z);
-        const maxAllowed = Math.max(0.022, innerBound - 0.026);
+        const maxAllowed = Math.max(0.018, innerBound - 0.024);
         if (tipRad > maxAllowed) {
           const shrink = Math.max(0.22, maxAllowed / tipRad);
           len *= shrink;
@@ -1234,7 +1382,7 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
       dummyMat.compose(dummyPos, dummyQuat, dummyScale);
       filamentInst.setMatrixAt(i, dummyMat);
 
-      dummyScale.setScalar(sp.antherScale * lerp(0.45, 0.92, stamenSpread));
+      dummyScale.setScalar(sp.antherScale * lerp(0.45, 0.88, stamenSpread));
       dummyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.35));
       dummyMat.compose(dummyTip, dummyQuat, dummyScale);
       antherInst.setMatrixAt(i, dummyMat);
@@ -1243,12 +1391,12 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
     filamentInst.instanceMatrix.needsUpdate = true;
     antherInst.instanceMatrix.needsUpdate = true;
 
-    const pistilScale = lerp(0.55, 0.88, smoothstep(0.76, 1.0, bloom));
+    const pistilScale = lerp(0.5, 0.82, smoothstep(0.86, 1.0, bloom));
     for (let i = 0; i < PISTIL_COUNT; i++) {
       const ps = pistilSpecs[i];
       const bx = Math.sin(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
       const bz = Math.cos(ps.angle) * ps.radius * lerp(0.5, 1.0, stamenSpread);
-      const by = 0.048;
+      const by = 0.032;
       const lean = ps.lean * lerp(0.28, 1.0, stamenSpread);
 
       dummyDir
@@ -1267,7 +1415,7 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
       styleInst.setMatrixAt(i, dummyMat);
 
       dummyTip.set(bx + dummyDir.x * len, by + dummyDir.y * len, bz + dummyDir.z * len);
-      dummyScale.setScalar(lerp(0.55, 0.95, stamenSpread));
+      dummyScale.setScalar(lerp(0.5, 0.88, stamenSpread));
       dummyMat.compose(dummyTip, dummyQuat, dummyScale);
       stigmaInst.setMatrixAt(i, dummyMat);
     }
@@ -1280,18 +1428,18 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
 
   function updateHead(bloom: number) {
     const b = clamp01(bloom);
-    // Cylindrical shell for upright bud -> semi-pointed double;
-    // Spherical shell for wide flat-cupped full rosette (clean concentric tier separation!)
-    shellBuffer.setMode(b > 0.72 ? 'spherical' : 'cylindrical');
+    // Cylindrical shell for upright plump bud -> semi-pointed double;
+    // Spherical shell for lush multi-tiered wavy rosette!
+    shellBuffer.setMode(b > 0.68 ? 'spherical' : 'cylindrical');
     shellBuffer.clear();
-    shellBuffer.addLatheReceptacle(receptacleProfile, 0.0075);
+    shellBuffer.addLatheReceptacle(receptacleProfile, 0.007);
 
     let petalAdjustments = 0;
     let petalMaxPush = 0;
 
     for (let i = 0; i < petals.length; i++) {
       const p = petals[i];
-      updateLilienthalPetalGeometry(p, b);
+      updateLilienthalPetalGeometryAndColor(p, b);
 
       const posAttr = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
@@ -1304,8 +1452,8 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
           cols,
           rows,
           p.angle,
-          0.008,
-          b < 0.72 ? 0.28 : 0.16,
+          0.006,
+          b < 0.68 ? 0.2 : 0.14,
           1,
           1
         );
@@ -1323,7 +1471,7 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
           idxAttr.array as Uint16Array | Uint32Array,
           p.angle,
           true,
-          i < 16,
+          i < 18,
           0.0
         );
       }
@@ -1347,8 +1495,8 @@ function buildLilienthalFlowerHead(mats: LilienthalMaterials, lod: LilienthalHea
         cols,
         rows,
         s.angle,
-        0.018,
-        0.46,
+        0.016,
+        0.44,
         1,
         1
       );
@@ -1385,11 +1533,11 @@ export function createLilienthalPottedKit(maxAnisotropy = 8): CultivarPottedKit 
     thornMaterial: mats.thornMaterial,
     createStage: (initialBloom: number): FlowerHeadStage => {
       const built = buildLilienthalFlowerHead(mats, {
-        segsU: 14,
-        segsV: 14,
+        segsU: 12,
+        segsV: 12,
         sepalSegsU: 5,
         sepalSegsV: 10,
-        stamenCount: 24,
+        stamenCount: 20,
         pistilCount: 8,
         shellCols: 96,
         shellRows: 76,
@@ -1402,7 +1550,7 @@ export function createLilienthalPottedKit(maxAnisotropy = 8): CultivarPottedKit 
           built.updateHead(b);
         },
         built.dispose,
-        -0.7
+        -0.68
       );
     },
     dispose: mats.dispose,
@@ -1412,11 +1560,12 @@ export function createLilienthalPottedKit(maxAnisotropy = 8): CultivarPottedKit 
 /**
  * Generates the complete procedural Rosa Orientis Progressio 'Lilienthal'
  * (リリエンタール) cut-flower assembly:
- * - 50 refined wisteria-lilac petals that open as a formal semi-pointed double (半剣弁八重咲き)
- *   and transform seamlessly into a generous flat-cupped rosette (ロゼット咲き) at full bloom!
- * - Vigorous Type-0 deep emerald foliage and sturdy shrub-rose stem
+ * - 78 wisteria-mauve wavy petals morphing from a plump greenish-blushed spherical bud ->
+ *   formal star-pointed semi-pointed double (半剣弁八重咲き) -> lush ultra-double wavy
+ *   rosette (波状弁ロゼット咲き) framed by pointed guard tips!
+ * - Vigorous Type-0 deep emerald semi-glossy foliage and sturdy shrub-rose stem.
  */
-export function buildLilienthalRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAssembly {
+export function buildLilienthalRose(maxAnisotropy = 8, initialBloom = 0.62): RoseAssembly {
   const group = new THREE.Group();
   group.name = 'LilienthalRoseRoot';
 
@@ -1427,11 +1576,11 @@ export function buildLilienthalRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
   const { leafMaterial, stemMaterial, thornMaterial } = mats;
 
   const head = buildLilienthalFlowerHead(mats, {
-    segsU: 26,
-    segsV: 26,
+    segsU: 22,
+    segsV: 22,
     sepalSegsU: 8,
     sepalSegsV: 16,
-    stamenCount: 54,
+    stamenCount: 48,
     pistilCount: 16,
     shellCols: 160,
     shellRows: 128,
@@ -1445,7 +1594,7 @@ export function buildLilienthalRose(maxAnisotropy = 8, initialBloom = 0.56): Ros
   flowerHead.rotation.x = 0.08;
   flowerHead.rotation.z = -0.035;
   flowerHead.updateMatrix();
-  const receptacleJoin = new THREE.Vector3(0, -0.7, 0).applyMatrix4(flowerHead.matrix);
+  const receptacleJoin = new THREE.Vector3(0, -0.68, 0).applyMatrix4(flowerHead.matrix);
 
   // === Supple Vigorous Shrub-Rose Cane ===
   const stemCurve = new THREE.CatmullRomCurve3([

@@ -72,21 +72,20 @@ function configureTexture(
 }
 
 export interface LilienthalPetalOptions {
-  /** 0 = rich luminous wisteria-lilac heart, 1 = soft pale wisteria outer petal with subtle green nuance */
+  /** 0 = deep wisteria-violet heart, 1 = muted lilac-mauve outer guard petal */
   whorlFactor: number;
   seedOffset?: number;
 }
 
 /**
- * Generates rich, refined wisteria-lavender (藤色) petal textures for
- * Rosa Orientis Progressio 'Lilienthal' (リリエンタール):
- * - Distinct from The Celestial's cool silver-gray: Lilienthal carries a classic,
- *   luminous Japanese wisteria purple-lilac hue with graceful rose-violet warmth in the heart
- * - Inner whorls (whorlFactor -> 0): vivid yet refined wisteria-violet (#b985cc -> #d4aae2)
- * - Mid whorls   (whorlFactor ~ 0.5): serene lavender-wisteria (#cca2dc -> #e3c8ec)
- * - Outer whorls (whorlFactor -> 1): soft airy pale wisteria (#dec2e8 -> #ede0f2) with
- *   a whisper of pale green bud blush along the outer shoulders (少しグリーンを帯びた藤色)
- * - Firm, substantial petal substance (花持ち抜群のしっかりした弁質) rendered with silky-matte depth
+ * Generates authentic Japanese wisteria-mauve (しっとり落ち着いた藤色〜くすみラベンダー)
+ * petal textures for Rosa Orientis Progressio 'Lilienthal' (リリエンタール), calibrated
+ * against Rose-no-Ie reference photographs so blooms keep rich cool-wisteria depth under
+ * studio lighting without washing out to white:
+ * - Inner whorls (whorlFactor -> 0): rich blue-leaning wisteria-purple (#8a6ca8 -> #b094c8)
+ * - Mid whorls   (whorlFactor ~ 0.5): serene mauve-lavender (#9e84b8 -> #c2add4)
+ * - Outer whorls (whorlFactor -> 1): soft muted lilac-wisteria (#ab96be -> #ccbadd)
+ *   with delicate translucent veins and firm velvety-satin petal substance (花持ちの良いしっかりした弁質).
  */
 export function createLilienthalPetalTextures(
   anisotropy = 8,
@@ -111,18 +110,18 @@ export function createLilienthalPetalTextures(
   const rImg = rCtx.createImageData(size, size);
 
   const noiseLo = createValueNoise(14, 9101 + seedOff);
-  const noiseMid = createValueNoise(42, 9202 + seedOff);
-  const noiseHi = createValueNoise(136, 9303 + seedOff);
+  const noiseMid = createValueNoise(44, 9202 + seedOff);
+  const noiseHi = createValueNoise(144, 9303 + seedOff);
   const rng = mulberry32(9404 + seedOff);
 
-  const veinCount = 46;
+  const veinCount = 52;
   const veins: { angle: number; width: number; strength: number; wavePhase: number }[] = [];
   for (let i = 0; i < veinCount; i++) {
     const frac = i / (veinCount - 1) - 0.5;
     veins.push({
-      angle: frac * 1.38 + (rng() - 0.5) * 0.02,
-      width: 0.005 + rng() * 0.0058,
-      strength: 0.25 + (1 - Math.abs(frac) * 1.15) * 0.44 + rng() * 0.14,
+      angle: frac * 1.42 + (rng() - 0.5) * 0.022,
+      width: 0.0048 + rng() * 0.0056,
+      strength: 0.28 + (1 - Math.abs(frac) * 1.1) * 0.46 + rng() * 0.14,
       wavePhase: rng() * Math.PI * 2,
     });
   }
@@ -139,12 +138,12 @@ export function createLilienthalPetalTextures(
       const angle = Math.atan2(du, oy);
 
       const nLo = noiseLo(u * 5.2, v * 5.2);
-      const nMid = noiseMid(u * 15, v * 15);
-      const nHi = noiseHi(u * 70, v * 70);
-      const fineGrain = (rng() - 0.5) * 0.04;
+      const nMid = noiseMid(u * 16, v * 16);
+      const nHi = noiseHi(u * 74, v * 74);
+      const fineGrain = (rng() - 0.5) * 0.036;
 
       let veinSignal = 0;
-      const warp = (nMid - 0.5) * 0.02 * clamp01(v * 1.3);
+      const warp = (nMid - 0.5) * 0.022 * clamp01(v * 1.3);
       const aWarped = angle + warp;
 
       for (let i = 0; i < veinCount; i++) {
@@ -152,84 +151,82 @@ export function createLilienthalPetalTextures(
         const wob = Math.sin(dist * 14 + vein.wavePhase) * 0.003;
         const d = Math.abs(aWarped - (vein.angle + wob));
         if (d < vein.width * 2.2) {
-          const g = Math.exp(-(d * d) / (vein.width * vein.width * 0.7));
+          const g = Math.exp(-(d * d) / (vein.width * vein.width * 0.72));
           veinSignal += g * vein.strength;
         }
       }
 
-      const microStriae = Math.sin(aWarped * 185 + nMid * 1.9) * 0.5 + 0.5;
+      const microStriae = Math.sin(aWarped * 195 + nMid * 2.0) * 0.5 + 0.5;
       const veinMask =
-        Math.pow(clamp01(v * 1.45), 0.72) * (1 - 0.44 * Math.pow(clamp01((v - 0.82) / 0.18), 1.4));
-      const combinedVein = clamp01((veinSignal * 0.34 + microStriae * 0.08) * veinMask);
+        Math.pow(clamp01(v * 1.45), 0.7) * (1 - 0.36 * Math.pow(clamp01((v - 0.84) / 0.16), 1.4));
+      const combinedVein = clamp01((veinSignal * 0.38 + microStriae * 0.09) * veinMask);
 
-      // === Lilienthal (リリエンタール) Graceful Wisteria-Lilac Gradient ===
-      // Inner heart (wf=0): luminous wisteria-lavender (#b782ca -> #d6ade4)
-      // Mid petals  (wf=0.5): serene pastel wisteria (#cca2dd -> #e3c8ee)
-      // Outer guard (wf=1): airy pale lilac-wisteria (#dcc4e6 -> #eee2f4)
-      const lowerR = lerp(183, 220, wf);
-      const lowerG = lerp(130, 196, wf);
-      const lowerB = lerp(202, 230, wf);
+      // === Lilienthal (リリエンタール) Authentic Wisteria-Mauve Palette ===
+      // Calibrated mid-value pigment so petals show rich cool wisteria-lavender even in bright studio key light:
+      // Inner (wf=0): deep cool wisteria-violet (#8d6fab -> #b296ca)
+      // Mid   (wf=0.5): poised lavender-mauve   (#9f85ba -> #c3afd6)
+      // Outer (wf=1): airy muted lilac          (#ad98c0 -> #cdbce0)
+      const lowerR = lerp(141, 173, wf);
+      const lowerG = lerp(111, 152, wf);
+      const lowerB = lerp(171, 192, wf);
 
-      const upperR = lerp(214, 238, wf);
-      const upperG = lerp(173, 226, wf);
-      const upperB = lerp(228, 244, wf);
+      const upperR = lerp(178, 205, wf);
+      const upperG = lerp(150, 188, wf);
+      const upperB = lerp(202, 224, wf);
 
-      const bodyBlend = smoothstep(0.14, 0.85, v);
+      const bodyBlend = smoothstep(0.12, 0.86, v);
       let r = lerp(lowerR, upperR, bodyBlend);
       let g = lerp(lowerG, upperG, bodyBlend);
       let b = lerp(lowerB, upperB, bodyBlend);
 
-      // Subtle warm creamy-ivory glow at the deep petal claw
-      const clawGlow = Math.exp(-Math.pow(v / 0.16, 1.85)) * Math.exp(-(du * du) / 0.18);
-      r = lerp(r, 242, clawGlow * 0.48);
-      g = lerp(g, 232, clawGlow * 0.52);
-      b = lerp(b, 236, clawGlow * 0.42);
+      // Subtle warm mauve-pink undertone on upper mid-blade (seen in sunlit photos 4 & 5)
+      const warmMauveZone = smoothstep(0.32, 0.88, v) * (1 - absDu * 0.65);
+      r = lerp(r, r + 8, warmMauveZone * lerp(0.38, 0.55, wf));
+      g = lerp(g, g - 2, warmMauveZone * lerp(0.35, 0.45, wf));
+      b = lerp(b, b + 4, warmMauveZone * 0.3);
 
-      // Gentle deeper lilac-orchid shading near the tip & rolled shoulders (accentuates semi-pointed phase)
-      const tipBlush =
-        smoothstep(0.66, 0.99, v) * Math.exp(-(du * du) / 0.24) * lerp(0.32, 0.22, wf);
-      r = lerp(r, 186, tipBlush * 0.62);
-      g = lerp(g, 134, tipBlush * 0.68);
-      b = lerp(b, 206, tipBlush * 0.54);
+      // Soft warm ivory-cream base right at the hidden petal claw
+      const clawGlow = Math.exp(-Math.pow(v / 0.14, 1.9)) * Math.exp(-(du * du) / 0.16);
+      r = lerp(r, 206, clawGlow * 0.35);
+      g = lerp(g, 198, clawGlow * 0.38);
+      b = lerp(b, 202, clawGlow * 0.28);
 
-      // Subtle translucent pale-green bud flush on outermost guard petals (少しグリーンを帯びた藤色)
-      const guardGreenMask =
-        smoothstep(0.62, 1.0, wf) *
-        (smoothstep(0.55, 0.96, v) * 0.5 + smoothstep(0.28, 0.5, absDu) * smoothstep(0.2, 0.85, v) * 0.45);
-      const greenNuance = clamp01(guardGreenMask * (0.45 + 0.55 * nLo));
-      r = lerp(r, 204, greenNuance * 0.34);
-      g = lerp(g, 222, greenNuance * 0.34);
-      b = lerp(b, 206, greenNuance * 0.32);
+      // Delicate lilac-violet translucent venation (adds silky organic texture up close)
+      r -= combinedVein * 10.5;
+      g -= combinedVein * 14.5;
+      b -= combinedVein * 6.5;
 
-      // Delicate lilac-purple translucent veins
-      r -= combinedVein * 8.0;
-      g -= combinedVein * 12.5;
-      b -= combinedVein * 5.0;
+      // Subtle darker mauve-violet shading right at the pointed tip & upper crease
+      const tipTone =
+        smoothstep(0.7, 0.99, v) * Math.exp(-(du * du) / 0.22) * lerp(0.28, 0.16, wf);
+      r = lerp(r, 154, tipTone * 0.42);
+      g = lerp(g, 122, tipTone * 0.48);
+      b = lerp(b, 178, tipTone * 0.35);
 
-      // Soft watercolor mottling
-      const mottle = (nLo - 0.5) * 5.5 + (nMid - 0.5) * 3.4 + (nHi - 0.5) * 2.2;
-      r = Math.max(140, Math.min(248, r + mottle));
-      g = Math.max(96, Math.min(242, g + mottle * 0.9));
-      b = Math.max(160, Math.min(252, b + mottle * 0.92));
+      // Gentle botanical watercolor mottling
+      const mottle = (nLo - 0.5) * 6.8 + (nMid - 0.5) * 3.8 + (nHi - 0.5) * 2.4;
+      r = Math.max(96, Math.min(228, r + mottle));
+      g = Math.max(74, Math.min(216, g + mottle * 0.88));
+      b = Math.max(122, Math.min(238, b + mottle * 0.92));
 
-      // Substantial firm petal bump (花持ち抜群の弁質)
-      const pillow = Math.sin(clamp01(v) * Math.PI) * 0.07;
+      // Firm, velvety-silky petal bump with crisp fine radial pleats
+      const pillow = Math.sin(clamp01(v) * Math.PI) * 0.08;
       const bump = clamp01(
         0.5 +
           pillow +
-          (combinedVein - 0.24) * 0.23 +
-          (nMid - 0.5) * 0.08 +
-          (nHi - 0.5) * 0.12 +
+          (combinedVein - 0.26) * 0.28 +
+          (nMid - 0.5) * 0.09 +
+          (nHi - 0.5) * 0.13 +
           fineGrain
       );
 
-      // Refined silky-satin roughness (0.52..0.67)
+      // Natural velvety-matte petal surface (0.60..0.76) — avoids plastic specular glare!
       const rimSilky = Math.pow(clamp01(Math.max(v, absDu * 1.7)), 2.5);
       const rough = clamp01(
-        0.59 -
-          rimSilky * 0.05 +
-          combinedVein * 0.04 +
-          (nMid - 0.5) * 0.04 +
+        0.68 -
+          rimSilky * 0.06 +
+          combinedVein * 0.05 +
+          (nMid - 0.5) * 0.045 +
           (nHi - 0.5) * 0.04
       );
 
@@ -274,8 +271,8 @@ export function createLilienthalPetalTextures(
 }
 
 /**
- * Generates Rosa Orientis Progressio Type-0 vigorous deep emerald shrub-rose foliage textures
- * for 'Lilienthal' (リリエンタール).
+ * Generates Rosa Orientis Progressio Type-0 vigorous deep emerald semi-glossy shrub-rose foliage
+ * textures for 'Lilienthal' (リリエンタール), matching the rich dark green sunlit leaves in the photos.
  */
 export function createLilienthalLeafTextures(anisotropy = 8): ProceduralTextureSet {
   const size = 512;
@@ -324,43 +321,43 @@ export function createLilienthalLeafTextures(anisotropy = 8): ProceduralTextureS
 
       const totalVein = clamp01(midrib * 0.94 + lateralVein * 0.7);
 
-      // Calm healthy yellow-green-infused Type-0 foliage (pairs softly with wisteria-lilac blooms)
-      const baseGrad = lerp(0.85, 1.09, clamp01(v * 0.76 + 0.16));
+      // Rich deep healthy emerald Type-0 foliage (pairs harmoniously with wisteria-mauve blooms)
+      const baseGrad = lerp(0.84, 1.08, clamp01(v * 0.76 + 0.16));
       const sunMottle = clamp01(nLo * 0.66 + v * 0.32 - 0.16);
-      let r = (37 + nLo * 12 + nMid * 5 + sunMottle * 7) * baseGrad;
-      let g = (68 + nLo * 18 + nMid * 8 + sunMottle * 8) * baseGrad;
-      let b = (26 + nLo * 7 + nMid * 3 + sunMottle * 2) * baseGrad;
+      let r = (30 + nLo * 11 + nMid * 4 + sunMottle * 6) * baseGrad;
+      let g = (58 + nLo * 16 + nMid * 7 + sunMottle * 7) * baseGrad;
+      let b = (20 + nLo * 6 + nMid * 2 + sunMottle * 2) * baseGrad;
 
-      r = lerp(r, 92, totalVein * 0.5);
-      g = lerp(g, 126, totalVein * 0.48);
-      b = lerp(b, 52, totalVein * 0.4);
+      r = lerp(r, 78, totalVein * 0.46);
+      g = lerp(g, 110, totalVein * 0.44);
+      b = lerp(b, 42, totalVein * 0.38);
 
-      // Subtle muted plum tint on serrated leaf margin
+      // Subtle muted plum-bronze tint on serrated leaf margin
       const marginProximity = clamp01((absDu - 0.35) / 0.15);
       const plumEdge = Math.pow(marginProximity, 2.0) * (0.45 + 0.55 * nMid);
-      r = lerp(r, 102, plumEdge * 0.2);
-      g = lerp(g, 68, plumEdge * 0.18);
-      b = lerp(b, 66, plumEdge * 0.16);
+      r = lerp(r, 94, plumEdge * 0.22);
+      g = lerp(g, 58, plumEdge * 0.2);
+      b = lerp(b, 56, plumEdge * 0.18);
 
-      r = Math.max(12, Math.min(188, r - net * 4));
-      g = Math.max(24, Math.min(208, g - net * 5));
-      b = Math.max(12, Math.min(148, b - net * 4));
+      r = Math.max(10, Math.min(176, r - net * 4));
+      g = Math.max(20, Math.min(198, g - net * 5));
+      b = Math.max(10, Math.min(138, b - net * 4));
 
-      const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.15;
+      const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.16;
       const bump = clamp01(
         0.58 +
           cushion -
-          lateralVein * 0.34 -
-          midrib * 0.38 -
+          lateralVein * 0.35 -
+          midrib * 0.39 -
           net * 0.22 +
           (nHi - 0.5) * 0.07
       );
 
-      // Natural satin-matte Type-0 cuticle (0.54..0.82)
+      // Healthy semi-glossy Type-0 cuticle (0.42..0.72, catching crisp sunlit leaf highlights as in photos 4 & 5)
       const rough = clamp01(
-        0.58 +
-          totalVein * 0.17 +
-          net * 0.07 +
+        0.46 +
+          totalVein * 0.18 +
+          net * 0.08 +
           (nMid - 0.5) * 0.08 +
           (nHi - 0.5) * 0.06
       );

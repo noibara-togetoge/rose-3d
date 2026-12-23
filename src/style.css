@@ -527,6 +527,18 @@ body.ui-hidden .lil-gui.root {
   background: radial-gradient(circle at 35% 35%, #ffbd2e 0%, #ff6824 34%, #c81866 70%, #f09ec4 100%);
 }
 
+.dot-simsalabim {
+  background: conic-gradient(
+    from 20deg,
+    #c81434 0deg 65deg,
+    #fff6f8 65deg 118deg,
+    #dc2044 118deg 182deg,
+    #fbd0dc 182deg 245deg,
+    #ba0e2c 245deg 310deg,
+    #fff4f6 310deg 360deg
+  );
+}
+
 /* lil-gui refined dark glass botanical theme */
 .lil-gui.root {
   position: fixed !important;

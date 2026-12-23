@@ -15,6 +15,7 @@ import { buildNoibaraRose } from './noibaraBuilder';
 import { buildHamanasuRose } from './hamanasuBuilder';
 import { buildSilkRoadRose } from './silkRoadBuilder';
 import { buildChaleurRose } from './chaleurBuilder';
+import { buildSimsalabimRose } from './simsalabimBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
@@ -29,6 +30,7 @@ type CultivarKey =
   | 'krabat'
   | 'sakuya'
   | 'apricotChiffon'
+  | 'simsalabim'
   | 'enchantedPeace'
   | 'christiana'
   | 'pierreDeRonsard'
@@ -63,6 +65,7 @@ const CULTIVAR_ORDER: CultivarKey[] = [
   'lilienthal',
   'krabat',
   'sakuya',
+  'simsalabim',
   'apricotChiffon',
   'enchantedPeace',
   'christiana',
@@ -162,6 +165,21 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     potSize: 'tenGo',
     buildCut: buildApricotChiffonRose,
   },
+  simsalabim: {
+    key: 'simsalabim',
+    labelJp: 'シムサラビン！',
+    dotClass: 'dot-simsalabim',
+    titleEn: 'Simsalabim!',
+    titleJp: 'コルデス — 赤と白の不規則な絞り模様・一重〜半八重房咲き · 中輪（約6〜7cm）',
+    pottedTitleJp: 'コルデス — FL（フロリバンダ / ADR）· コンパクト横張り木立 · 赤白絞りの一重〜半八重房咲き（約6〜7cm）· 10号角深鉢',
+    docTitle: 'Simsalabim! — コルデス シムサラビン！ 3D',
+    defaultBloom: 0.76,
+    flowerDiameterCm: 6.5,
+    cutScale: 1.0,
+    cutOffsetY: 0.04,
+    potSize: 'tenGo',
+    buildCut: buildSimsalabimRose,
+  },
   enchantedPeace: {
     key: 'enchantedPeace',
     labelJp: 'エンチャンテッドピース',
@@ -247,8 +265,8 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     docTitle: 'Lilienthal — ロサオリエンティス リリエンタール 3D',
     defaultBloom: 0.56,
     flowerDiameterCm: 7.5,
-    cutScale: 0.73,
-    cutOffsetY: 0.06,
+    cutScale: 0.7,
+    cutOffsetY: 0.14,
     potSize: 'tenGo',
     buildCut: buildLilienthalRose,
   },
@@ -544,7 +562,8 @@ function init(): void {
     paramRose === 'noibara' ||
     paramRose === 'hamanasu' ||
     paramRose === 'silkRoad' ||
-    paramRose === 'chaleur'
+    paramRose === 'chaleur' ||
+    paramRose === 'simsalabim'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');
@@ -749,7 +768,8 @@ function init(): void {
             ? 0.93
             : state.cultivar === 'enchantedPeace' ||
                 state.cultivar === 'sakuya' ||
-                state.cultivar === 'lilienthal'
+                state.cultivar === 'lilienthal' ||
+                state.cultivar === 'simsalabim'
               ? 0.94
               : state.cultivar === 'apricotChiffon' ||
                   state.cultivar === 'hamanasu' ||
