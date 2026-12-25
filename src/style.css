@@ -539,6 +539,14 @@ body.ui-hidden .lil-gui.root {
   );
 }
 
+.dot-hommage-a-barbara {
+  background: radial-gradient(circle at 36% 36%, #d61430 0%, #7d0718 52%, #240208 86%, #120104 100%);
+}
+
+.dot-christian-dior {
+  background: radial-gradient(circle at 38% 36%, #dc1434 0%, #98081f 54%, #540310 100%);
+}
+
 /* lil-gui refined dark glass botanical theme */
 .lil-gui.root {
   position: fixed !important;

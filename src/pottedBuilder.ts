@@ -24,6 +24,8 @@ import {
 import { createSilkRoadPottedKit } from './silkRoadBuilder';
 import { createChaleurPottedKit } from './chaleurBuilder';
 import { createSimsalabimPottedKit } from './simsalabimBuilder';
+import { createHommageABarbaraPottedKit } from './hommageABarbaraBuilder';
+import { createChristianDiorPottedKit } from './christianDiorBuilder';
 import type { RoseAssembly } from './roseBuilder';
 
 export type PottedCultivarKey =
@@ -39,7 +41,9 @@ export type PottedCultivarKey =
   | 'hamanasu'
   | 'silkRoad'
   | 'chaleur'
-  | 'simsalabim';
+  | 'simsalabim'
+  | 'hommageABarbara'
+  | 'christianDior';
 
 export interface PottedRoseAssembly extends RoseAssembly {
   /** World-space focus point of a hero bloom/cluster for the closeup camera preset. */
@@ -4586,6 +4590,559 @@ function generateSimsalabimArchitecture(): GeneratedPlantArchitecture {
 }
 
 /**
+ * 14. オマージュ ア バルバラ (Hommage à Barbara — Delbard, 2004 / DELchifrou)
+ *     FL (フロリバンダ) · コンパクト木立性ブッシュ · 樹高 0.8〜1.0m · 株全体を覆う多花性房咲き
+ *     ・肉厚で濃い緑の半照り〜マット葉、枝・節まわりに多めの硬質なトゲ
+ */
+function generateHommageABarbaraArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(202614);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+
+  const woodyCol = new THREE.Color('#bc9b80');
+  const midCaneCol = new THREE.Color('#d2e2bc');
+  const youngShootCol = new THREE.Color('#e4f0c8');
+  const pedicelCol = new THREE.Color('#e2b0ae'); // subtle burgundy flush on pedicels
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
+  const leafScale = 0.88;
+
+  // Compact, well-rounded floriferous Delbard bush (~0.9m tall) covered generously
+  // in wavy crimson-and-black velvet bouquets!
+  const caneSpecs = [
+    // Inner crown canes creating a full, lush rounded dome
+    { az: 0.52, tilt: 0.14, len: 5.55, mainCluster: 4, sideBloom: 2, hero: true },
+    { az: 3.68, tilt: 0.18, len: 5.35, mainCluster: 4, sideBloom: 2, hero: false },
+    // Outer semi-spreading sturdy canes wrapping the whole bush in blooms
+    { az: 0.04, tilt: 0.48, len: 5.15, mainCluster: 4, sideBloom: 2, hero: false },
+    { az: 1.28, tilt: 0.54, len: 4.9, mainCluster: 3, sideBloom: 2, hero: false },
+    { az: 2.48, tilt: 0.46, len: 5.2, mainCluster: 4, sideBloom: 2, hero: false },
+    { az: 3.82, tilt: 0.56, len: 4.85, mainCluster: 3, sideBloom: 2, hero: false },
+    { az: 5.06, tilt: 0.5, len: 5.05, mainCluster: 4, sideBloom: 2, hero: false },
+  ];
+
+  caneSpecs.forEach((spec, idx) => {
+    const dx = Math.cos(spec.az);
+    const dz = Math.sin(spec.az);
+    const perpX = -dz;
+    const perpZ = dx;
+    const sway = (idx % 2 === 0 ? 1 : -1) * (0.16 + rng() * 0.1);
+
+    const rOut = Math.sin(spec.tilt) * spec.len;
+    const hUp = Math.cos(spec.tilt) * spec.len;
+
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.13, -0.04, dz * 0.13));
+    const p1 = p0
+      .clone()
+      .add(
+        new THREE.Vector3(
+          dx * rOut * 0.4 + perpX * sway * 0.4,
+          hUp * 0.4,
+          dz * rOut * 0.4 + perpZ * sway * 0.4
+        )
+      );
+    const p2 = p0
+      .clone()
+      .add(
+        new THREE.Vector3(
+          dx * rOut * 0.78 - perpX * sway * 0.28,
+          hUp * 0.78,
+          dz * rOut * 0.78 - perpZ * sway * 0.28
+        )
+      );
+    const p3 = p0
+      .clone()
+      .add(new THREE.Vector3(dx * rOut * 0.96, hUp * 1.02, dz * rOut * 0.96));
+
+    const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
+    const rBase = 0.068 + rng() * 0.011;
+    const rTop = 0.028;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: rBase,
+      rEnd: rTop,
+      tubularSegs: 20,
+      radialSegs: 9,
+      colorStart: woodyCol,
+      colorEnd: youngShootCol,
+    });
+
+    // Abundant characteristic Hommage à Barbara thorns (high thornDensity = 0.90!)
+    populateShootNodes(
+      caneCurve,
+      rBase,
+      rTop,
+      0.42,
+      0.42,
+      0.22,
+      leafScale,
+      5,
+      rng,
+      leaves,
+      thorns,
+      0.9,
+      idx * 1.75,
+      0.48,
+      0.92
+    );
+
+    // Extra internodal thorns along lower-mid canes reflecting Barbara's thorny stems
+    for (let th = 0; th < 4; th++) {
+      const tt = 0.18 + th * 0.17 + rng() * 0.06;
+      const tPt = caneCurve.getPoint(tt);
+      const tTan = caneCurve.getTangent(tt).normalize();
+      const tAng = idx * 2.1 + th * 2.4 + rng() * 0.8;
+      const ref = Math.abs(tTan.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+      const o1 = new THREE.Vector3().crossVectors(tTan, ref).normalize();
+      const o2 = new THREE.Vector3().crossVectors(tTan, o1).normalize();
+      const tRad = o1
+        .clone()
+        .multiplyScalar(Math.cos(tAng))
+        .addScaledVector(o2, Math.sin(tAng))
+        .normalize();
+      const rHere = lerp(rBase, rTop, tt);
+      thorns.push({
+        pos: tPt.clone().addScaledVector(tRad, rHere * 0.86),
+        radialDir: tRad,
+        upAxis: tTan.clone(),
+        scale: lerp(0.82, 1.2, Math.min(1, rHere / 0.08)) * 0.86,
+      });
+    }
+
+    addClusterInflorescence(
+      caneCurve,
+      rTop,
+      spec.mainCluster,
+      0.295,
+      0.38,
+      youngShootCol,
+      pedicelCol,
+      rng,
+      tubes,
+      flowers,
+      leaves,
+      leafScale,
+      spec.hero
+    );
+
+    if (spec.sideBloom > 0) {
+      const forkPt = caneCurve.getPoint(0.42 + rng() * 0.12);
+      const sAz = spec.az + (idx % 2 === 0 ? 0.6 : -0.6);
+      const sx = Math.cos(sAz);
+      const sz = Math.sin(sAz);
+      const sLen = 2.0 + rng() * 0.42;
+
+      const s1 = forkPt.clone().add(new THREE.Vector3(sx * sLen * 0.46, sLen * 0.48, sz * sLen * 0.46));
+      const s2 = forkPt.clone().add(new THREE.Vector3(sx * sLen * 0.78, sLen * 0.84, sz * sLen * 0.78));
+      const subCurve = new THREE.CatmullRomCurve3([forkPt, s1, s2]);
+
+      tubes.push({
+        curve: subCurve,
+        rStart: 0.04,
+        rEnd: 0.023,
+        tubularSegs: 14,
+        radialSegs: 8,
+        colorStart: midCaneCol,
+        colorEnd: youngShootCol,
+      });
+
+      populateShootNodes(
+        subCurve,
+        0.04,
+        0.023,
+        0.4,
+        0.2,
+        0.2,
+        leafScale * 0.92,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.78,
+        idx * 2.8 + 1.0,
+        0.48,
+        0.84
+      );
+
+      addClusterInflorescence(
+        subCurve,
+        0.023,
+        spec.sideBloom,
+        0.278,
+        0.42,
+        youngShootCol,
+        pedicelCol,
+        rng,
+        tubes,
+        flowers,
+        leaves,
+        leafScale * 0.9,
+        false
+      );
+    }
+
+    // Thick dark-green vegetative shoots filling the compact bush body
+    for (let v = 0; v < 2; v++) {
+      const fT = v === 0 ? 0.24 : 0.5;
+      const lowPt = caneCurve.getPoint(fT);
+      const vAz = spec.az + (v === 0 ? -0.76 : 0.86) * (idx % 2 === 0 ? 1 : -1);
+      const vx = Math.cos(vAz);
+      const vz = Math.sin(vAz);
+      const vLen = v === 0 ? 1.42 : 1.18;
+      const vegCurve = new THREE.CatmullRomCurve3([
+        lowPt,
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.52, vLen * 0.48, vz * vLen * 0.52)),
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.88, vLen * 0.82, vz * vLen * 0.88)),
+      ]);
+      tubes.push({
+        curve: vegCurve,
+        rStart: 0.034,
+        rEnd: 0.017,
+        tubularSegs: 10,
+        radialSegs: 7,
+        colorStart: midCaneCol,
+        colorEnd: youngShootCol,
+      });
+      populateShootNodes(
+        vegCurve,
+        0.034,
+        0.017,
+        0.36,
+        0.13,
+        0.07,
+        leafScale * 0.94,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.58,
+        idx * 2.3 + v * 2.9,
+        0.46,
+        0.78
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties: [],
+    potSize: 'tenGo',
+    crownScale: 0.94,
+    rachisRadiusScale: 0.88,
+    usesObelisk: false,
+    totalHeight: 10.2,
+    leafBaseLen: 0.78,
+    leafBaseWidth: 0.5,
+  };
+}
+
+/**
+ * 15. クリスチャン・ディオール (Christian Dior — Meilland, 1958 / MEIlie)
+ *     HT (ハイブリッドティー) · 堂々たる直立性 · 樹高 1.5〜1.8m · 長い花茎・長節間
+ *     ・巨大輪（12〜15cm）の重弁剣弁高芯一輪咲き · 赤紫を帯びた新梢・新葉 · 少なめのトゲ
+ */
+function generateChristianDiorArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(195815);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+
+  const woodyCol = new THREE.Color('#be9d80'); // robust upright woody HT cane base
+  const midCaneCol = new THREE.Color('#d2e4bc'); // sturdy dark-green HT cane
+  const htStemCol = new THREE.Color('#e2f0ca'); // stately upright HT flowering stem
+  const purpleShootCol = new THREE.Color('#e0a0aa'); // signature Christian Dior reddish-purple new shoots!
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.36, 0);
+  const leafScale = 0.98;
+
+  // Tall, aristocratic upright Hybrid Tea framework (1.5-1.8m class):
+  // Straight, commanding canes crowned by monumental solitary exhibition crimson blooms!
+  const primaryCanes: {
+    az: number;
+    baseTilt: number;
+    mainHeight: number;
+    stage: 0 | 1 | 2 | 3;
+    hero?: boolean;
+    sideStem?: { azOffset: number; forkT: number; len: number; stage: 0 | 1 | 2 | 3; leanOut: number };
+  }[] = [
+    // Inner regal exhibition canes rising tall at center
+    {
+      az: 0.48,
+      baseTilt: 0.06,
+      mainHeight: 9.8,
+      stage: 2,
+      hero: true,
+      sideStem: { azOffset: -1.08, forkT: 0.34, len: 5.2, stage: 3, leanOut: 0.3 },
+    },
+    {
+      az: 3.62,
+      baseTilt: 0.08,
+      mainHeight: 9.3,
+      stage: 3,
+    },
+    // Surrounding strong upright HT canes (slender, aristocratic upright silhouette)
+    {
+      az: 0.14,
+      baseTilt: 0.18,
+      mainHeight: 8.8,
+      stage: 2,
+      sideStem: { azOffset: -0.54, forkT: 0.36, len: 4.5, stage: 1, leanOut: 0.34 },
+    },
+    {
+      az: 1.74,
+      baseTilt: 0.21,
+      mainHeight: 8.5,
+      stage: 3,
+      sideStem: { azOffset: 0.54, forkT: 0.38, len: 4.1, stage: 2, leanOut: 0.34 },
+    },
+    {
+      az: 3.16,
+      baseTilt: 0.17,
+      mainHeight: 9.0,
+      stage: 2,
+    },
+    {
+      az: 4.82,
+      baseTilt: 0.2,
+      mainHeight: 8.6,
+      stage: 3,
+      sideStem: { azOffset: 0.5, forkT: 0.37, len: 4.0, stage: 0, leanOut: 0.36 }, // tall crimson bud!
+    },
+  ];
+
+  primaryCanes.forEach((spec, idx) => {
+    const dx = Math.cos(spec.az);
+    const dz = Math.sin(spec.az);
+    const perpX = -dz;
+    const perpZ = dx;
+    const sway = (idx % 2 === 0 ? 1 : -1) * (0.16 + rng() * 0.12);
+
+    const spread = Math.sin(spec.baseTilt) * spec.mainHeight;
+    const h = Math.cos(spec.baseTilt) * spec.mainHeight;
+
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.14, -0.05, dz * 0.14));
+    const p1 = p0
+      .clone()
+      .add(
+        new THREE.Vector3(
+          dx * spread * 0.52 + perpX * sway * 0.38,
+          h * 0.32,
+          dz * spread * 0.52 + perpZ * sway * 0.38
+        )
+      );
+    const p2 = p0
+      .clone()
+      .add(
+        new THREE.Vector3(
+          dx * spread * 0.84 - perpX * sway * 0.22,
+          h * 0.68,
+          dz * spread * 0.84 - perpZ * sway * 0.22
+        )
+      );
+    const p3 = p0
+      .clone()
+      .add(new THREE.Vector3(dx * spread * 0.94, h * 1.0, dz * spread * 0.94));
+
+    const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
+    const rBase = 0.08 + rng() * 0.011;
+    const rTop = 0.027;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: rBase,
+      rEnd: rTop,
+      tubularSegs: 24,
+      radialSegs: 10,
+      colorStart: woodyCol,
+      colorEnd: purpleShootCol,
+    });
+
+    // Long aristocratic HT internodes + notably SPARSE manageable thorns (density 0.30!)
+    populateShootNodes(
+      caneCurve,
+      rBase,
+      rTop,
+      0.72,
+      0.64,
+      0.28,
+      leafScale,
+      5,
+      rng,
+      leaves,
+      thorns,
+      0.3,
+      idx * 1.9,
+      0.46,
+      0.8
+    );
+
+    // Poised 3-leaflet collar beneath the long flower neck
+    const neckPt = caneCurve.getPoint(0.91);
+    const neckOut = new THREE.Vector3(dx, 0, dz).normalize();
+    leaves.push({
+      pos: neckPt.clone().addScaledVector(neckOut, rTop * 0.9),
+      outDir: neckOut,
+      pitch: -0.22,
+      roll: (rng() - 0.5) * 0.16,
+      scale: leafScale * 0.72,
+      leaflets: 3,
+      variantSeed: Math.floor(rng() * 10000),
+    });
+
+    // MONUMENTAL SOLITARY EXHIBITION BLOOM (12-15 cm giant HT!)
+    const tipTan = caneCurve.getTangent(1).normalize();
+    const outwardTilt = spec.baseTilt > 0.12 ? 0.3 : 0.12;
+    const bloomDir = tipTan
+      .clone()
+      .add(new THREE.Vector3(dx * outwardTilt, 0.16, dz * outwardTilt))
+      .normalize();
+
+    flowers.push({
+      pos: p3.clone(),
+      dir: bloomDir,
+      scale: 0.39 + rng() * 0.028, // ~12.5 cm monumental Christian Dior exhibition bloom!
+      stage: spec.stage,
+      spin: rng() * Math.PI * 2,
+      isHero: spec.hero,
+    });
+
+    if (spec.sideStem) {
+      const forkPt = caneCurve.getPoint(spec.sideStem.forkT);
+      const sAz = spec.az + spec.sideStem.azOffset;
+      const sx = Math.cos(sAz);
+      const sz = Math.sin(sAz);
+      const sLen = spec.sideStem.len;
+      const lOut = spec.sideStem.leanOut;
+
+      const s1 = forkPt
+        .clone()
+        .add(new THREE.Vector3(sx * sLen * lOut * 0.7, sLen * 0.48, sz * sLen * lOut * 0.7));
+      const s2 = forkPt
+        .clone()
+        .add(new THREE.Vector3(sx * sLen * lOut, sLen * 0.94, sz * sLen * lOut));
+      const sideCurve = new THREE.CatmullRomCurve3([forkPt, s1, s2]);
+
+      tubes.push({
+        curve: sideCurve,
+        rStart: 0.048,
+        rEnd: 0.023,
+        tubularSegs: 16,
+        radialSegs: 9,
+        colorStart: midCaneCol,
+        colorEnd: purpleShootCol,
+      });
+
+      populateShootNodes(
+        sideCurve,
+        0.048,
+        0.023,
+        0.66,
+        0.36,
+        0.24,
+        leafScale * 0.92,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.26,
+        idx * 2.8 + 0.7,
+        0.48,
+        0.78
+      );
+
+      const sNeckPt = sideCurve.getPoint(0.9);
+      const sNeckOut = new THREE.Vector3(sx, 0, sz).normalize();
+      leaves.push({
+        pos: sNeckPt.clone().addScaledVector(sNeckOut, 0.02),
+        outDir: sNeckOut,
+        pitch: -0.24,
+        roll: (rng() - 0.5) * 0.16,
+        scale: leafScale * 0.68,
+        leaflets: 3,
+        variantSeed: Math.floor(rng() * 10000),
+      });
+
+      const sTan = sideCurve.getTangent(1).normalize();
+      const sDir = sTan
+        .clone()
+        .add(new THREE.Vector3(sx * 0.25, 0.16, sz * 0.25))
+        .normalize();
+
+      flowers.push({
+        pos: s2.clone(),
+        dir: sDir,
+        scale: spec.sideStem.stage === 0 ? 0.33 : 0.375 + rng() * 0.024,
+        stage: spec.sideStem.stage,
+        spin: rng() * Math.PI * 2,
+      });
+    }
+
+    // Lush upright vegetative shoots filling the tall straight bush cleanly
+    for (let v = 0; v < 2; v++) {
+      const fT = v === 0 ? 0.22 : 0.48;
+      const lowPt = caneCurve.getPoint(fT);
+      const vAz = spec.az + (v === 0 ? 0.7 : -0.84) * (idx % 2 === 0 ? 1 : -1);
+      const vx = Math.cos(vAz);
+      const vz = Math.sin(vAz);
+      const vLen = v === 0 ? 1.95 : 1.65;
+      const vegCurve = new THREE.CatmullRomCurve3([
+        lowPt,
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.4, vLen * 0.58, vz * vLen * 0.4)),
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.62, vLen * 0.98, vz * vLen * 0.62)),
+      ]);
+      tubes.push({
+        curve: vegCurve,
+        rStart: 0.038,
+        rEnd: 0.018,
+        tubularSegs: 10,
+        radialSegs: 7,
+        colorStart: midCaneCol,
+        colorEnd: htStemCol,
+      });
+      populateShootNodes(
+        vegCurve,
+        0.038,
+        0.018,
+        0.56,
+        0.2,
+        0.1,
+        leafScale * 0.88,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.2,
+        idx * 3.1 + v * 2.1,
+        0.45,
+        0.74
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties: [],
+    potSize: 'tenGo',
+    crownScale: 0.96,
+    rachisRadiusScale: 0.86,
+    usesObelisk: false,
+    totalHeight: 14.0,
+    leafBaseLen: 0.8,
+    leafBaseWidth: 0.5,
+  };
+}
+
+/**
  * Light iterative anti-overlap separation between nearby flower heads so cluster
  * blooms nestle naturally cheek-to-cheek without petals intersecting.
  */
@@ -4700,6 +5257,24 @@ function computeStageBlooms(
       clamp01(Math.pow(b, 0.62) * 1.12),
     ];
   }
+  if (cultivarKey === 'hommageABarbara') {
+    // Showcase smoky blackened velvet bud (0) -> cupped wavy opening (1) -> ruffled crimson-black full bloom (2) -> open golden-stamen full bloom (3)
+    return [
+      clamp01(b * 0.24),
+      clamp01(b * 0.62),
+      clamp01(b * 0.96),
+      clamp01(Math.pow(b, 0.72) * 1.12),
+    ];
+  }
+  if (cultivarKey === 'christianDior') {
+    // Showcase stately crimson HT bud (0) -> half-open spiral (1) -> classic high-centered exhibition (2) -> grand heavy double full bloom (3)
+    return [
+      clamp01(b * 0.22),
+      clamp01(b * 0.64),
+      clamp01(b * 0.94),
+      clamp01(Math.pow(b, 0.78) * 1.08),
+    ];
+  }
   return [
     clamp01(b * 0.42),
     clamp01(b * 0.72),
@@ -4736,6 +5311,10 @@ function createCultivarKit(key: PottedCultivarKey, maxAnisotropy: number): Culti
       return createChaleurPottedKit(maxAnisotropy);
     case 'simsalabim':
       return createSimsalabimPottedKit(maxAnisotropy);
+    case 'hommageABarbara':
+      return createHommageABarbaraPottedKit(maxAnisotropy);
+    case 'christianDior':
+      return createChristianDiorPottedKit(maxAnisotropy);
   }
 }
 
@@ -4767,6 +5346,10 @@ function generateArchitecture(key: PottedCultivarKey): GeneratedPlantArchitectur
       return generateChaleurArchitecture();
     case 'simsalabim':
       return generateSimsalabimArchitecture();
+    case 'hommageABarbara':
+      return generateHommageABarbaraArchitecture();
+    case 'christianDior':
+      return generateChristianDiorArchitecture();
   }
 }
 
@@ -4934,7 +5517,11 @@ export function buildPottedRose(
     if (cl.pos.y > maxLeafY) maxLeafY = cl.pos.y;
   }
   const leafSpanY = Math.max(0.5, maxLeafY - minLeafY);
-  const isDeepCrimsonFoliage = cultivarKey === 'krabat' || cultivarKey === 'chaleur';
+  const isDeepCrimsonFoliage =
+    cultivarKey === 'krabat' ||
+    cultivarKey === 'chaleur' ||
+    cultivarKey === 'hommageABarbara' ||
+    cultivarKey === 'christianDior';
   const isWarmYellowGreenFoliage =
     cultivarKey === 'christiana' ||
     cultivarKey === 'pierreDeRonsard' ||
@@ -4947,7 +5534,13 @@ export function buildPottedRose(
     isDeepCrimsonFoliage ? '#d6e0ca' : isWarmYellowGreenFoliage ? '#e0e6c4' : '#dde7ce'
   );
   const upperYoungTint = new THREE.Color(
-    isDeepCrimsonFoliage ? '#e0d6be' : isWarmYellowGreenFoliage ? '#eef0ca' : '#ebf2d4'
+    cultivarKey === 'christianDior'
+      ? '#dfb4b6'
+      : isDeepCrimsonFoliage
+        ? '#e0d6be'
+        : isWarmYellowGreenFoliage
+          ? '#eef0ca'
+          : '#ebf2d4'
   );
 
   const yUp = new THREE.Vector3(0, 1, 0);

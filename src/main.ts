@@ -16,6 +16,8 @@ import { buildHamanasuRose } from './hamanasuBuilder';
 import { buildSilkRoadRose } from './silkRoadBuilder';
 import { buildChaleurRose } from './chaleurBuilder';
 import { buildSimsalabimRose } from './simsalabimBuilder';
+import { buildHommageABarbaraRose } from './hommageABarbaraBuilder';
+import { buildChristianDiorRose } from './christianDiorBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
@@ -31,9 +33,11 @@ type CultivarKey =
   | 'sakuya'
   | 'apricotChiffon'
   | 'simsalabim'
+  | 'christianDior'
   | 'enchantedPeace'
   | 'christiana'
   | 'pierreDeRonsard'
+  | 'hommageABarbara'
   | 'noibara'
   | 'hamanasu';
 type DisplayMode = 'cut' | 'potted';
@@ -65,11 +69,13 @@ const CULTIVAR_ORDER: CultivarKey[] = [
   'lilienthal',
   'krabat',
   'sakuya',
+  'christianDior',
+  'enchantedPeace',
+  'pierreDeRonsard',
+  'hommageABarbara',
   'simsalabim',
   'apricotChiffon',
-  'enchantedPeace',
   'christiana',
-  'pierreDeRonsard',
   'noibara',
   'hamanasu',
 ];
@@ -284,6 +290,36 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     cutOffsetY: -0.14,
     potSize: 'tenGo',
     buildCut: buildPierreDeRonsardRose,
+  },
+  hommageABarbara: {
+    key: 'hommageABarbara',
+    labelJp: 'オマージュ ア バルバラ',
+    dotClass: 'dot-hommage-a-barbara',
+    titleEn: 'Hommage à Barbara',
+    titleJp: 'デルバール — 深紅×黒赤ビロードの波状弁咲き · 中輪房咲き（約7〜8cm）',
+    pottedTitleJp: 'デルバール — FL（フロリバンダ）· コンパクト木立ブッシュ · 深紅×黒赤ビロードの波状弁房咲き（約7〜8cm）· 10号角深鉢',
+    docTitle: 'Hommage à Barbara — デルバール オマージュ ア バルバラ 3D',
+    defaultBloom: 0.68,
+    flowerDiameterCm: 7.5,
+    cutScale: 0.78,
+    cutOffsetY: -0.06,
+    potSize: 'tenGo',
+    buildCut: buildHommageABarbaraRose,
+  },
+  christianDior: {
+    key: 'christianDior',
+    labelJp: 'クリスチャンディオール',
+    dotClass: 'dot-christian-dior',
+    titleEn: 'Christian Dior',
+    titleJp: 'メイアン — 深紅ビロードの重弁・剣弁高芯咲き · 巨大輪一輪咲き（約12〜15cm）',
+    pottedTitleJp: 'メイアン — HT（ハイブリッドティー）· 堂々たる直立木立（1.5〜1.8m級）· 深紅巨大輪の一輪咲き（約12〜15cm）· 10号角深鉢',
+    docTitle: 'Christian Dior — メイアン クリスチャン・ディオール 3D',
+    defaultBloom: 0.58,
+    flowerDiameterCm: 12.5,
+    cutScale: 0.98,
+    cutOffsetY: -0.25,
+    potSize: 'tenGo',
+    buildCut: buildChristianDiorRose,
   },
   noibara: {
     key: 'noibara',
@@ -563,7 +599,9 @@ function init(): void {
     paramRose === 'hamanasu' ||
     paramRose === 'silkRoad' ||
     paramRose === 'chaleur' ||
-    paramRose === 'simsalabim'
+    paramRose === 'simsalabim' ||
+    paramRose === 'hommageABarbara' ||
+    paramRose === 'christianDior'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');
@@ -776,7 +814,9 @@ function init(): void {
                   state.cultivar === 'silkRoad' ||
                   state.cultivar === 'chaleur'
                 ? 0.95
-                : 1.0;
+                : state.cultivar === 'christianDior'
+                  ? 0.97
+                  : 1.0;
     renderer.toneMappingExposure = baseExp * cultivarFactor;
   }
 
