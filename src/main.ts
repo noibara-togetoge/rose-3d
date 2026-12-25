@@ -18,6 +18,8 @@ import { buildChaleurRose } from './chaleurBuilder';
 import { buildSimsalabimRose } from './simsalabimBuilder';
 import { buildHommageABarbaraRose } from './hommageABarbaraBuilder';
 import { buildChristianDiorRose } from './christianDiorBuilder';
+import { buildQueenOfSwedenRose } from './queenOfSwedenBuilder';
+import { buildGrahamThomasRose } from './grahamThomasBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
@@ -38,6 +40,8 @@ type CultivarKey =
   | 'christiana'
   | 'pierreDeRonsard'
   | 'hommageABarbara'
+  | 'queenOfSweden'
+  | 'grahamThomas'
   | 'noibara'
   | 'hamanasu';
 type DisplayMode = 'cut' | 'potted';
@@ -76,6 +80,8 @@ const CULTIVAR_ORDER: CultivarKey[] = [
   'simsalabim',
   'apricotChiffon',
   'christiana',
+  'queenOfSweden',
+  'grahamThomas',
   'noibara',
   'hamanasu',
 ];
@@ -147,6 +153,18 @@ function formatBloomStageBadge(cultivar: CultivarKey, bloom: number): string {
     if (bloom < 0.84) return `開花 ${pct}% · 濃紅紫ポンポン`;
     if (bloom < 0.93) return `開花 ${pct}% · 鮮桃ポンポン`;
     return `開花 ${pct}% · 淡桃ふんわり満開`;
+  }
+  if (cultivar === 'queenOfSweden') {
+    if (bloom < 0.16) return `開花 ${pct}% · アプリコット桃のつぼみ`;
+    if (bloom < 0.45) return `開花 ${pct}% · アプリコット桃カップ`;
+    if (bloom < 0.78) return `開花 ${pct}% · 端正な浅カップ咲き`;
+    return `開花 ${pct}% · 澄んだソフトピンク満開`;
+  }
+  if (cultivar === 'grahamThomas') {
+    if (bloom < 0.16) return `開花 ${pct}% · 濃山吹のつぼみ`;
+    if (bloom < 0.45) return `開花 ${pct}% · 山吹色ディープカップ`;
+    if (bloom < 0.78) return `開花 ${pct}% · 純黄金カップ咲き`;
+    return `開花 ${pct}% · クリーム黄金ロゼット満開`;
   }
   if (bloom < 0.14) return `開花 ${pct}% · つぼみ`;
   if (bloom < 0.38) return `開花 ${pct}% · 咲き始め`;
@@ -381,6 +399,36 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     potSize: 'tenGo',
     buildCut: buildChaleurRose,
   },
+  queenOfSweden: {
+    key: 'queenOfSweden',
+    labelJp: 'クイーン オブ スウェーデン',
+    dotClass: 'dot-queen-of-sweden',
+    titleEn: 'Queen of Sweden',
+    titleJp: 'デビッド・オースチン — 柔らかなアプリコット桃から澄んだソフトピンクへ移ろう端正な浅カップ咲き · 青緑マット葉 · 中輪（約7〜8cm）',
+    pottedTitleJp: 'デビッド・オースチン — S（直立性イングリッシュローズ）· 凛と上向きに咲くスリム直立樹形 · 浅カップ中輪房咲き（約7〜8cm）· 10号角深鉢',
+    docTitle: 'Queen of Sweden — デビッド・オースチン クイーン・オブ・スウェーデン 3D',
+    defaultBloom: 0.66,
+    flowerDiameterCm: 7.5,
+    cutScale: 0.82,
+    cutOffsetY: 0.04,
+    potSize: 'tenGo',
+    buildCut: buildQueenOfSwedenRose,
+  },
+  grahamThomas: {
+    key: 'grahamThomas',
+    labelJp: 'グラハム トーマス',
+    dotClass: 'dot-graham-thomas',
+    titleEn: 'Graham Thomas',
+    titleJp: 'デビッド・オースチン（バラの殿堂）— 深みのある純山吹イエローのカップ〜ロゼット咲き · 明るい浅緑葉 · 中大輪（約8〜10cm）',
+    pottedTitleJp: 'デビッド・オースチン（バラの殿堂）— S / CL（つる性イングリッシュローズ）· オベリスク仕立て · 濃山吹カップ房咲き（約8〜10cm）· 10号角深鉢',
+    docTitle: 'Graham Thomas — デビッド・オースチン グラハム・トーマス 3D',
+    defaultBloom: 0.64,
+    flowerDiameterCm: 9.0,
+    cutScale: 0.9,
+    cutOffsetY: -0.06,
+    potSize: 'tenGo',
+    buildCut: buildGrahamThomasRose,
+  },
 };
 
 interface CameraPreset {
@@ -601,7 +649,9 @@ function init(): void {
     paramRose === 'chaleur' ||
     paramRose === 'simsalabim' ||
     paramRose === 'hommageABarbara' ||
-    paramRose === 'christianDior'
+    paramRose === 'christianDior' ||
+    paramRose === 'queenOfSweden' ||
+    paramRose === 'grahamThomas'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');
@@ -800,15 +850,17 @@ function init(): void {
     const cultivarFactor =
       state.cultivar === 'noibara'
         ? 0.9
-        : state.cultivar === 'christiana' || state.cultivar === 'pierreDeRonsard'
-          ? 0.92
-          : state.cultivar === 'celestial'
-            ? 0.93
-            : state.cultivar === 'enchantedPeace' ||
-                state.cultivar === 'sakuya' ||
-                state.cultivar === 'lilienthal' ||
-                state.cultivar === 'simsalabim'
-              ? 0.94
+        : state.cultivar === 'grahamThomas'
+          ? 0.91
+          : state.cultivar === 'christiana' || state.cultivar === 'pierreDeRonsard'
+            ? 0.92
+            : state.cultivar === 'celestial' || state.cultivar === 'queenOfSweden'
+              ? 0.93
+              : state.cultivar === 'enchantedPeace' ||
+                  state.cultivar === 'sakuya' ||
+                  state.cultivar === 'lilienthal' ||
+                  state.cultivar === 'simsalabim'
+                ? 0.94
               : state.cultivar === 'apricotChiffon' ||
                   state.cultivar === 'hamanasu' ||
                   state.cultivar === 'silkRoad' ||
@@ -1446,7 +1498,8 @@ function init(): void {
         state.cultivar === 'christiana' ||
         state.cultivar === 'lilienthal' ||
         state.cultivar === 'pierreDeRonsard' ||
-        state.cultivar === 'silkRoad'
+        state.cultivar === 'silkRoad' ||
+        state.cultivar === 'grahamThomas'
           ? 0.0012
           : 0.0042;
       activePottedRose.canopyGroup.rotation.z = Math.sin(elapsed * 0.48) * swayAmp;

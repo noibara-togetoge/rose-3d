@@ -547,6 +547,14 @@ body.ui-hidden .lil-gui.root {
   background: radial-gradient(circle at 38% 36%, #dc1434 0%, #98081f 54%, #540310 100%);
 }
 
+.dot-queen-of-sweden {
+  background: radial-gradient(circle at 42% 40%, #f9b59e 0%, #f8c6d0 54%, #fce4ec 100%);
+}
+
+.dot-graham-thomas {
+  background: radial-gradient(circle at 40% 38%, #e88c00 0%, #f5b400 54%, #ffd838 100%);
+}
+
 /* lil-gui refined dark glass botanical theme */
 .lil-gui.root {
   position: fixed !important;

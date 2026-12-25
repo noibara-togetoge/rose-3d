@@ -26,6 +26,8 @@ import { createChaleurPottedKit } from './chaleurBuilder';
 import { createSimsalabimPottedKit } from './simsalabimBuilder';
 import { createHommageABarbaraPottedKit } from './hommageABarbaraBuilder';
 import { createChristianDiorPottedKit } from './christianDiorBuilder';
+import { createQueenOfSwedenPottedKit } from './queenOfSwedenBuilder';
+import { createGrahamThomasPottedKit } from './grahamThomasBuilder';
 import type { RoseAssembly } from './roseBuilder';
 
 export type PottedCultivarKey =
@@ -43,7 +45,9 @@ export type PottedCultivarKey =
   | 'chaleur'
   | 'simsalabim'
   | 'hommageABarbara'
-  | 'christianDior';
+  | 'christianDior'
+  | 'queenOfSweden'
+  | 'grahamThomas';
 
 export interface PottedRoseAssembly extends RoseAssembly {
   /** World-space focus point of a hero bloom/cluster for the closeup camera preset. */
@@ -5143,6 +5147,567 @@ function generateChristianDiorArchitecture(): GeneratedPlantArchitecture {
 }
 
 /**
+ * 16. クイーン オブ スウェーデン (Queen of Sweden — David Austin, 2004 / AUStiger)
+ *     S (直立性イングリッシュローズ・シュラブ) · 極めてスリムで真っ直ぐな直立樹形（1.0〜1.4m級）
+ *     ・すべての花が凛と上向きに咲く端正な浅カップ咲き（1〜3輪の上向き房咲き）
+ *     ・青みを帯びた小ぶりなマット葉 · 非常に少ないトゲ · アプリコット桃〜澄んだソフトピンクの共演
+ */
+function generateQueenOfSwedenArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(200416);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+
+  const woodyCol = new THREE.Color('#b69c84'); // refined upright woody shrub base
+  const midCaneCol = new THREE.Color('#c8dec8'); // cool sage-green upright cane
+  const youngShootCol = new THREE.Color('#d8eadc'); // glaucous blue-green new stem
+  const pedicelCol = new THREE.Color('#e0d8d4'); // poised pale sage-blush flower neck
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
+  const leafScale = 0.84;
+
+  // Helper placing Queen of Sweden's signature strictly UPWARD-FACING chalice clusters
+  // (unlike nodding English roses, every bloom stands proudly facing the sky!)
+  const addUprightChaliceCluster = (
+    shootCurve: THREE.CatmullRomCurve3,
+    shootTipRadius: number,
+    bloomCount: number,
+    baseFlowerScale: number,
+    kingStage: 0 | 1 | 2 | 3,
+    isHero = false
+  ): void => {
+    const tipPos = shootCurve.getPoint(1);
+    const tipTan = shootCurve.getTangent(1).normalize();
+    const outward = new THREE.Vector3(tipPos.x, 0, tipPos.z);
+    if (outward.lengthSq() > 0.01) outward.normalize();
+    else outward.set(0, 0, 1);
+
+    // Strictly poised upward-facing chalice (almost vertical!)
+    const kingDir = new THREE.Vector3(
+      tipTan.x * 0.25 + outward.x * 0.08,
+      1.0,
+      tipTan.z * 0.25 + outward.z * 0.08
+    ).normalize();
+
+    flowers.push({
+      pos: tipPos.clone(),
+      dir: kingDir,
+      scale: baseFlowerScale * (1.02 + rng() * 0.06),
+      stage: kingStage,
+      spin: rng() * Math.PI * 2,
+      isHero,
+    });
+
+    const sideCount = Math.max(0, bloomCount - 1);
+    if (sideCount === 0) return;
+
+    const baseAng = Math.atan2(outward.z, outward.x) + (rng() - 0.5) * 0.4;
+    const minClear = baseFlowerScale * 2.55;
+
+    for (let i = 0; i < sideCount; i++) {
+      // Fan side pedicels gently outward so stems never cross behind neighboring flower cups!
+      const spreadSign = sideCount === 1 ? (rng() < 0.5 ? 1 : -1) : i === 0 ? -1 : 1;
+      const az = baseAng + spreadSign * (0.95 + rng() * 0.25);
+      const attachT = Math.max(0.62, Math.min(0.84, lerp(0.7, 0.82, i / Math.max(1, sideCount))));
+      const startPt = shootCurve.getPoint(attachT);
+
+      const radialDir = new THREE.Vector3(Math.cos(az), 0, Math.sin(az));
+      const spreadDist = minClear * (0.96 + rng() * 0.16);
+      // Keep side blooms gracefully tiered slightly BELOW the king bloom so stems never spear through upper cups
+      const heightOffset = lerp(-0.34, -0.06, rng()) * baseFlowerScale * 1.45;
+
+      const endPt = tipPos
+        .clone()
+        .addScaledVector(radialDir, spreadDist)
+        .add(new THREE.Vector3(0, heightOffset, 0));
+      const midPt = startPt
+        .clone()
+        .lerp(endPt, 0.54)
+        .addScaledVector(radialDir, spreadDist * 0.28)
+        .add(new THREE.Vector3(0, -0.06, 0));
+
+      const pedCurve = new THREE.CatmullRomCurve3([startPt, midPt, endPt]);
+      tubes.push({
+        curve: pedCurve,
+        rStart: shootTipRadius * 0.84,
+        rEnd: shootTipRadius * 0.66,
+        tubularSegs: 10,
+        radialSegs: 7,
+        colorStart: youngShootCol,
+        colorEnd: pedicelCol,
+      });
+
+      // Tidy small 3-leaflet collar beneath the pedicel fork
+      leaves.push({
+        pos: startPt.clone(),
+        outDir: radialDir.clone(),
+        pitch: -0.24,
+        roll: (rng() - 0.5) * 0.16,
+        scale: leafScale * 0.72,
+        leaflets: 3,
+        variantSeed: Math.floor(rng() * 10000),
+      });
+
+      // Side blooms ALSO hold their shallow chalices proudly upward!
+      const sideDir = new THREE.Vector3(
+        radialDir.x * 0.14 + outward.x * 0.08,
+        1.0,
+        radialDir.z * 0.14 + outward.z * 0.08
+      ).normalize();
+
+      const sideStage: 0 | 1 | 2 | 3 =
+        i === sideCount - 1 && sideCount >= 2 ? 0 : i === 0 ? 1 : 2;
+      const scaleFactor = sideStage === 0 ? 0.86 : sideStage === 1 ? 0.94 : 0.98;
+
+      flowers.push({
+        pos: endPt,
+        dir: sideDir,
+        scale: baseFlowerScale * scaleFactor * (0.96 + rng() * 0.08),
+        stage: sideStage,
+        spin: rng() * Math.PI * 2,
+      });
+    }
+  };
+
+  // Exceptionally slim, columnar upright shrub framework (7 stiffly vertical canes)
+  // with crisp tiered heights so stems and chalices nestle cleanly with zero stem-through-bloom clipping!
+  const caneSpecs: {
+    az: number;
+    tilt: number;
+    len: number;
+    mainCluster: number;
+    kingStage: 0 | 1 | 2 | 3;
+    sideBloom: number;
+    sideStage: 0 | 1 | 2 | 3;
+    hero?: boolean;
+  }[] = [
+    // Inner regal upright column canes (highest tier)
+    { az: 0.42, tilt: 0.04, len: 8.35, mainCluster: 2, kingStage: 2, sideBloom: 1, sideStage: 3, hero: true },
+    { az: 3.55, tilt: 0.055, len: 7.95, mainCluster: 2, kingStage: 3, sideBloom: 0, sideStage: 1 },
+    // Narrow surrounding upright canes (tiered cleanly around the slim column!)
+    { az: 0.05, tilt: 0.135, len: 7.35, mainCluster: 3, kingStage: 3, sideBloom: 1, sideStage: 2 },
+    { az: 1.32, tilt: 0.15, len: 6.75, mainCluster: 2, kingStage: 2, sideBloom: 2, sideStage: 1 },
+    { az: 2.52, tilt: 0.14, len: 7.2, mainCluster: 3, kingStage: 3, sideBloom: 1, sideStage: 2 },
+    { az: 3.92, tilt: 0.155, len: 6.65, mainCluster: 2, kingStage: 2, sideBloom: 1, sideStage: 3 },
+    { az: 5.18, tilt: 0.145, len: 7.05, mainCluster: 2, kingStage: 2, sideBloom: 1, sideStage: 1 },
+  ];
+
+  caneSpecs.forEach((spec, idx) => {
+    const dx = Math.cos(spec.az);
+    const dz = Math.sin(spec.az);
+    const perpX = -dz;
+    const perpZ = dx;
+    const sway = (idx % 2 === 0 ? 1 : -1) * 0.09; // Minimal sway -> stiff vertical poise!
+
+    const rOut = Math.sin(spec.tilt) * spec.len;
+    const hUp = Math.cos(spec.tilt) * spec.len;
+
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.11, -0.04, dz * 0.11));
+    const p1 = p0
+      .clone()
+      .add(
+        new THREE.Vector3(
+          dx * rOut * 0.48 + perpX * sway * 0.35,
+          hUp * 0.35,
+          dz * rOut * 0.48 + perpZ * sway * 0.35
+        )
+      );
+    const p2 = p0
+      .clone()
+      .add(
+        new THREE.Vector3(
+          dx * rOut * 0.84 - perpX * sway * 0.2,
+          hUp * 0.72,
+          dz * rOut * 0.84 - perpZ * sway * 0.2
+        )
+      );
+    const p3 = p0
+      .clone()
+      .add(new THREE.Vector3(dx * rOut * 0.94, hUp * 1.0, dz * rOut * 0.94));
+
+    const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
+    const rBase = 0.068 + rng() * 0.009;
+    const rTop = 0.024;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: rBase,
+      rEnd: rTop,
+      tubularSegs: 22,
+      radialSegs: 9,
+      colorStart: woodyCol,
+      colorEnd: youngShootCol,
+    });
+
+    // Neat, dense small blue-green foliage + noticeably SPARSE modest thorns (0.20!)
+    populateShootNodes(
+      caneCurve,
+      rBase,
+      rTop,
+      0.46,
+      0.42,
+      0.24,
+      leafScale,
+      5,
+      rng,
+      leaves,
+      thorns,
+      0.2,
+      idx * 1.9,
+      0.45,
+      0.66
+    );
+
+    // Medium ~7.5 cm formal upward shallow-cupped blooms
+    addUprightChaliceCluster(
+      caneCurve,
+      rTop,
+      spec.mainCluster,
+      0.305,
+      spec.kingStage,
+      spec.hero
+    );
+
+    if (spec.sideBloom > 0) {
+      const forkPt = caneCurve.getPoint(0.38 + rng() * 0.12);
+      const sAz = spec.az + (idx % 2 === 0 ? 0.34 : -0.34);
+      const sx = Math.cos(sAz);
+      const sz = Math.sin(sAz);
+      const sLen = 2.05 + rng() * 0.42;
+
+      // Side flowering shoots step cleanly OUTWARD first, then stand straight upward in a lower collar tier!
+      const s1 = forkPt
+        .clone()
+        .add(new THREE.Vector3(sx * sLen * 0.42, sLen * 0.46, sz * sLen * 0.42));
+      const s2 = forkPt
+        .clone()
+        .add(new THREE.Vector3(sx * sLen * 0.56, sLen * 0.94, sz * sLen * 0.56));
+      const subCurve = new THREE.CatmullRomCurve3([forkPt, s1, s2]);
+
+      tubes.push({
+        curve: subCurve,
+        rStart: 0.038,
+        rEnd: 0.02,
+        tubularSegs: 14,
+        radialSegs: 8,
+        colorStart: midCaneCol,
+        colorEnd: youngShootCol,
+      });
+
+      populateShootNodes(
+        subCurve,
+        0.038,
+        0.02,
+        0.42,
+        0.2,
+        0.2,
+        leafScale * 0.92,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.16,
+        idx * 2.7 + 0.9,
+        0.46,
+        0.62
+      );
+
+      addUprightChaliceCluster(
+        subCurve,
+        0.02,
+        spec.sideBloom,
+        0.292,
+        spec.sideStage,
+        false
+      );
+    }
+
+    // Upright tidy vegetative shoots clothing the lower/middle bush column cleanly
+    for (let v = 0; v < 2; v++) {
+      const fT = v === 0 ? 0.22 : 0.48;
+      const lowPt = caneCurve.getPoint(fT);
+      const vAz = spec.az + (v === 0 ? 0.66 : -0.74) * (idx % 2 === 0 ? 1 : -1);
+      const vx = Math.cos(vAz);
+      const vz = Math.sin(vAz);
+      const vLen = v === 0 ? 1.72 : 1.44;
+      const vegCurve = new THREE.CatmullRomCurve3([
+        lowPt,
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.28, vLen * 0.56, vz * vLen * 0.28)),
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.42, vLen * 0.98, vz * vLen * 0.42)),
+      ]);
+      tubes.push({
+        curve: vegCurve,
+        rStart: 0.032,
+        rEnd: 0.016,
+        tubularSegs: 10,
+        radialSegs: 7,
+        colorStart: midCaneCol,
+        colorEnd: youngShootCol,
+      });
+      populateShootNodes(
+        vegCurve,
+        0.032,
+        0.016,
+        0.38,
+        0.14,
+        0.08,
+        leafScale * 0.9,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.14,
+        idx * 2.4 + v * 2.5,
+        0.46,
+        0.58
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties: [],
+    potSize: 'tenGo',
+    crownScale: 0.92,
+    rachisRadiusScale: 0.82,
+    usesObelisk: false,
+    totalHeight: 11.8,
+    leafBaseLen: 0.66,
+    leafBaseWidth: 0.46,
+    leafStyle: 'rounded',
+  };
+}
+
+/**
+ * 17. グラハム トーマス (Graham Thomas — David Austin, 1983 / AUSmas · WFRS バラの殿堂)
+ *     S / CL (大型つる性イングリッシュローズ・シュラブ) · オベリスク螺旋誘引（段差仕立て）
+ *     ・伸長 2.5〜3.0m級の旺盛なしなやかシュート · 明るく爽やかな浅緑の滑らか葉
+ *     ・中大輪（8〜10cm）の純粋な濃山吹イエローのカップ〜ロゼット咲き · 3〜6輪の優雅なうつむき房咲き
+ */
+function generateGrahamThomasObeliskArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(198317);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+  const ties: TiePlacement[] = [];
+
+  const woodyCol = new THREE.Color('#c0a482'); // healthy shrub-climber cane base
+  const caneGreenCol = new THREE.Color('#d8ecb8'); // vibrant fresh mid-green cane
+  const shootGreenCol = new THREE.Color('#e8f8c4'); // luminous spring-green arching lateral
+  const pedicelCol = new THREE.Color('#ecf4b8'); // bright fresh lime-green pedicel
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.36, 0);
+  const leafScale = 0.96;
+
+  // 4 vigorous flexible English Rose climbing canes spiraled around the gothic obelisk
+  const climberCanes = [
+    { startAngle: 0.38, topY: 10.4, turns: 0.9, rBase: 0.106, heroAtIdx: -1 },
+    { startAngle: 1.96, topY: 12.3, turns: 1.16, rBase: 0.114, heroAtIdx: 2 },
+    { startAngle: 3.52, topY: 13.9, turns: 1.36, rBase: 0.118, heroAtIdx: -1 },
+    { startAngle: 5.08, topY: 14.95, turns: 1.52, rBase: 0.11, heroAtIdx: -1 },
+  ];
+
+  const obeliskRingYs = [3.75, 6.25, 8.75, 11.2, 13.5];
+
+  climberCanes.forEach((cane, cIdx) => {
+    const pts: THREE.Vector3[] = [];
+    const steps = 26;
+    const yStart = crownBase.y;
+    const ySpan = cane.topY - yStart;
+
+    for (let s = 0; s <= steps; s++) {
+      const f = s / steps;
+      const y = yStart + f * ySpan;
+      const outEase = Math.min(1, f * 4.4);
+      const smoothOut = outEase * outEase * (3 - 2 * outEase);
+      const targetR = getObeliskRadiusAtY(y) + 0.068 + Math.sin(f * Math.PI * 3 + cIdx) * 0.03;
+      const r = lerp(0.14, targetR, smoothOut);
+      const theta = cane.startAngle + f * cane.turns * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
+    }
+
+    const caneCurve = new THREE.CatmullRomCurve3(pts);
+    const rTop = 0.048;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: cane.rBase,
+      rEnd: rTop,
+      tubularSegs: 40,
+      radialSegs: 9,
+      colorStart: woodyCol,
+      colorEnd: caneGreenCol,
+    });
+
+    for (const ry of obeliskRingYs) {
+      if (ry > yStart + 0.3 && ry < cane.topY - 0.25) {
+        const fRing = (ry - yStart) / ySpan;
+        const pRing = caneCurve.getPoint(fRing);
+        const tRing = caneCurve.getTangent(fRing).normalize();
+        ties.push({
+          pos: pRing,
+          tangent: tRing,
+          radius: lerp(cane.rBase, rTop, fRing) + 0.025,
+        });
+      }
+    }
+
+    // Lush fresh bright-green 5-leaflet foliage clothing the spiraled canes
+    populateShootNodes(
+      caneCurve,
+      cane.rBase,
+      rTop,
+      0.56,
+      0.5,
+      0.32,
+      leafScale,
+      5,
+      rng,
+      leaves,
+      thorns,
+      0.44,
+      cIdx * 1.8,
+      0.66,
+      0.86
+    );
+
+    // Gracefully arching flowering laterals bearing generous cascading golden clusters!
+    const lateralFracs = [0.22, 0.42, 0.62, 0.8, 0.96];
+    lateralFracs.forEach((lf, lIdx) => {
+      const origin = caneCurve.getPoint(lf);
+      if (origin.y < SOIL_SURFACE_Y + 1.4) return;
+
+      const radOut = new THREE.Vector3(origin.x, 0, origin.z).normalize();
+      const perp = new THREE.Vector3(-radOut.z, 0, radOut.x);
+      const sideBias = ((cIdx + lIdx) % 2 === 0 ? 1 : -1) * (0.28 + rng() * 0.25);
+      const outVec = radOut.clone().addScaledVector(perp, sideBias).normalize();
+
+      const isUpper = lf > 0.75;
+      const shootLen = isUpper ? 1.15 + rng() * 0.36 : 1.38 + rng() * 0.42;
+      const archRise = isUpper ? 0.62 + rng() * 0.24 : 0.46 + rng() * 0.22;
+
+      const midPt = origin
+        .clone()
+        .addScaledVector(outVec, shootLen * 0.56)
+        .add(new THREE.Vector3(0, shootLen * archRise * 0.72, 0));
+      const endPt = origin
+        .clone()
+        .addScaledVector(outVec, shootLen)
+        .add(new THREE.Vector3(0, shootLen * (archRise * 0.55 - 0.06), 0)); // graceful English Rose arch!
+
+      const sideCurve = new THREE.CatmullRomCurve3([origin, midPt, endPt]);
+
+      tubes.push({
+        curve: sideCurve,
+        rStart: 0.032,
+        rEnd: 0.019,
+        tubularSegs: 12,
+        radialSegs: 7,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+
+      populateShootNodes(
+        sideCurve,
+        0.032,
+        0.019,
+        0.38,
+        0.16,
+        0.16,
+        leafScale * 0.9,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.34,
+        cIdx * 4.2 + lIdx * 1.9,
+        0.64,
+        0.74
+      );
+
+      // Lush 3-to-5 bloom golden clusters with romantic slightly nodding poise (nodStrength 0.48)
+      const clusterSize = lIdx === lateralFracs.length - 1 ? 4 : 3 + (rng() < 0.55 ? 1 : 0);
+      addClusterInflorescence(
+        sideCurve,
+        0.019,
+        clusterSize,
+        0.335, // Generous medium-large (~9 cm) golden Graham Thomas blooms!
+        0.48,
+        shootGreenCol,
+        pedicelCol,
+        rng,
+        tubes,
+        flowers,
+        leaves,
+        leafScale * 0.86,
+        cIdx === 1 && lIdx === cane.heroAtIdx
+      );
+    });
+
+    // Fresh vegetative shoots filling the obelisk with bright clean green foliage
+    for (let k = 0; k < 4; k++) {
+      const f = 0.16 + k * 0.21 + rng() * 0.05;
+      const pt = caneCurve.getPoint(f);
+      const rad = new THREE.Vector3(pt.x, 0, pt.z).normalize();
+      const perp = new THREE.Vector3(-rad.z, 0, rad.x);
+      const dir = rad.clone().addScaledVector(perp, (rng() - 0.5) * 1.0).normalize();
+      const vLen = 0.56 + rng() * 0.36;
+      const vCurve = new THREE.CatmullRomCurve3([
+        pt,
+        pt.clone().addScaledVector(dir, vLen * 0.54).add(new THREE.Vector3(0, 0.28, 0)),
+        pt.clone().addScaledVector(dir, vLen).add(new THREE.Vector3(0, 0.42, 0)),
+      ]);
+      tubes.push({
+        curve: vCurve,
+        rStart: 0.025,
+        rEnd: 0.014,
+        tubularSegs: 8,
+        radialSegs: 6,
+        colorStart: caneGreenCol,
+        colorEnd: shootGreenCol,
+      });
+      populateShootNodes(
+        vCurve,
+        0.025,
+        0.014,
+        0.3,
+        0.08,
+        0.06,
+        leafScale * 0.9,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.24,
+        cIdx * 6.5 + k * 2.2,
+        0.66,
+        0.68
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties,
+    potSize: 'tenGo',
+    crownScale: 0.96,
+    rachisRadiusScale: 0.86,
+    usesObelisk: true,
+    totalHeight: 16.8,
+    leafBaseLen: 0.82,
+    leafBaseWidth: 0.52,
+  };
+}
+
+/**
  * Light iterative anti-overlap separation between nearby flower heads so cluster
  * blooms nestle naturally cheek-to-cheek without petals intersecting.
  */
@@ -5275,6 +5840,26 @@ function computeStageBlooms(
       clamp01(Math.pow(b, 0.78) * 1.08),
     ];
   }
+  if (cultivarKey === 'queenOfSweden') {
+    // Showcase Queen of Sweden's iconic color & chalice evolution on one upright shrub:
+    // plump apricot-pink bud (0) -> glowing apricot-pink deep cup (1) -> formal shallow apricot-blush chalice (2) -> clear luminous soft-pink full cup (3)!
+    return [
+      clamp01(b * 0.16),
+      clamp01(b * 0.52),
+      clamp01(b * 0.96),
+      clamp01(Math.pow(b, 0.64) * 1.14),
+    ];
+  }
+  if (cultivarKey === 'grahamThomas') {
+    // Showcase Graham Thomas's radiant golden cascade on one obelisk:
+    // warm coral-kissed honey bud (0) -> deep rich buttercup cup (1) -> luminous pure yellow cup (2) -> soft cream-yellow open rosette (3)!
+    return [
+      clamp01(b * 0.2),
+      clamp01(b * 0.56),
+      clamp01(b * 0.94),
+      clamp01(Math.pow(b, 0.68) * 1.12),
+    ];
+  }
   return [
     clamp01(b * 0.42),
     clamp01(b * 0.72),
@@ -5315,6 +5900,10 @@ function createCultivarKit(key: PottedCultivarKey, maxAnisotropy: number): Culti
       return createHommageABarbaraPottedKit(maxAnisotropy);
     case 'christianDior':
       return createChristianDiorPottedKit(maxAnisotropy);
+    case 'queenOfSweden':
+      return createQueenOfSwedenPottedKit(maxAnisotropy);
+    case 'grahamThomas':
+      return createGrahamThomasPottedKit(maxAnisotropy);
   }
 }
 
@@ -5350,6 +5939,10 @@ function generateArchitecture(key: PottedCultivarKey): GeneratedPlantArchitectur
       return generateHommageABarbaraArchitecture();
     case 'christianDior':
       return generateChristianDiorArchitecture();
+    case 'queenOfSweden':
+      return generateQueenOfSwedenArchitecture();
+    case 'grahamThomas':
+      return generateGrahamThomasObeliskArchitecture();
   }
 }
 
@@ -5527,20 +6120,42 @@ export function buildPottedRose(
     cultivarKey === 'pierreDeRonsard' ||
     cultivarKey === 'celestial' ||
     cultivarKey === 'noibara';
+  const isBlueGreenMatteFoliage = cultivarKey === 'queenOfSweden';
+  const isFreshBrightGreenFoliage = cultivarKey === 'grahamThomas';
   const lowerCanopyTint = new THREE.Color(
-    isDeepCrimsonFoliage ? '#bac8b0' : isWarmYellowGreenFoliage ? '#ccd4b2' : '#c8d6bc'
+    isBlueGreenMatteFoliage
+      ? '#b2cac4'
+      : isFreshBrightGreenFoliage
+        ? '#cee0a8'
+        : isDeepCrimsonFoliage
+          ? '#bac8b0'
+          : isWarmYellowGreenFoliage
+            ? '#ccd4b2'
+            : '#c8d6bc'
   );
   const midCanopyTint = new THREE.Color(
-    isDeepCrimsonFoliage ? '#d6e0ca' : isWarmYellowGreenFoliage ? '#e0e6c4' : '#dde7ce'
+    isBlueGreenMatteFoliage
+      ? '#c8dfd8'
+      : isFreshBrightGreenFoliage
+        ? '#e2f2bc'
+        : isDeepCrimsonFoliage
+          ? '#d6e0ca'
+          : isWarmYellowGreenFoliage
+            ? '#e0e6c4'
+            : '#dde7ce'
   );
   const upperYoungTint = new THREE.Color(
     cultivarKey === 'christianDior'
       ? '#dfb4b6'
-      : isDeepCrimsonFoliage
-        ? '#e0d6be'
-        : isWarmYellowGreenFoliage
-          ? '#eef0ca'
-          : '#ebf2d4'
+      : isBlueGreenMatteFoliage
+        ? '#d8ece4'
+        : isFreshBrightGreenFoliage
+          ? '#f2fac6'
+          : isDeepCrimsonFoliage
+            ? '#e0d6be'
+            : isWarmYellowGreenFoliage
+              ? '#eef0ca'
+              : '#ebf2d4'
   );
 
   const yUp = new THREE.Vector3(0, 1, 0);
