@@ -72,19 +72,19 @@ function configureTexture(
 }
 
 export interface SakuyaPetalOptions {
-  /** 0 = inner rich raspberry-rose heart, 1 = outer warm coral-rose petal with berry belly & shell-pink edge */
+  /** 0 = inner clear sakura-pink heart, 1 = outer blush sakura-white star petal */
   whorlFactor: number;
   seedOffset?: number;
 }
 
 /**
- * Generates warm, luminous rose-coral silk carrier textures for Rosa Orientis Mini
- * 'Konohanahime Sakuya' (ロサオリエンティス ミニ「木花姫 さくや」):
- * - Calibrated as a warm blush-silk carrier (multiplied by dynamic bloom-stage vertex colors)
- *   so that bud -> half-open -> full bloom preserves rich raspberry-rose heart depth,
- *   warm coral-salmon mid-blade glow, deeper berry-rose outer base, and crisp pale shell-pink rims
- *   under ACES Filmic tone mapping without washing out to white-lilac.
- * - Ultra-fine silky radial veins & smooth velvety-satin petal micro-texture.
+ * Generates clear, velvety-matte sakura-pink silk carrier textures for Rosa Orientis Mini
+ * 'Konohanahime Sakuya' (ロサオリエンティス ミニ「木花姫 さくや」), tuned to October bloom photos:
+ * - Clean neutral-cool pearl-sakura carrier (multiplied by dynamic bloom-stage vertex colors)
+ *   so inner whorls hold clear sakura rose-pink, mid petals glow soft baby-sakura pink,
+ *   and outer star petals fade gracefully to frosty blush sakura-white with crisp pale rolled rims.
+ * - Delicate fine radiating vascular veins, subtle paler central midrib striation, and
+ *   soft powdery-velvet micro-roughness (never glossy plastic).
  */
 export function createSakuyaPetalTextures(
   anisotropy = 8,
@@ -114,14 +114,14 @@ export function createSakuyaPetalTextures(
   const rng = mulberry32(7404 + seedOff);
 
   // Delicate fanning vascular veins radiating from the petal claw
-  const veinCount = 46;
+  const veinCount = 44;
   const veins: { angle: number; width: number; strength: number; wavePhase: number }[] = [];
   for (let i = 0; i < veinCount; i++) {
     const frac = i / (veinCount - 1) - 0.5;
     veins.push({
-      angle: frac * 1.38 + (rng() - 0.5) * 0.02,
-      width: 0.0052 + rng() * 0.0064,
-      strength: 0.26 + (1 - Math.abs(frac) * 1.15) * 0.46 + rng() * 0.14,
+      angle: frac * 1.42 + (rng() - 0.5) * 0.02,
+      width: 0.0048 + rng() * 0.006,
+      strength: 0.24 + (1 - Math.abs(frac) * 1.1) * 0.44 + rng() * 0.14,
       wavePhase: rng() * Math.PI * 2,
     });
   }
@@ -137,90 +137,97 @@ export function createSakuyaPetalTextures(
       const dist = Math.sqrt(du * du + oy * oy);
       const angle = Math.atan2(du, oy);
 
-      const nLo = noiseLo(u * 5.4, v * 5.4);
-      const nMid = noiseMid(u * 17, v * 17);
-      const nHi = noiseHi(u * 74, v * 74);
-      const fineGrain = (rng() - 0.5) * 0.05;
+      const nLo = noiseLo(u * 5.2, v * 5.2);
+      const nMid = noiseMid(u * 18, v * 18);
+      const nHi = noiseHi(u * 78, v * 78);
+      const fineGrain = (rng() - 0.5) * 0.045;
 
       let veinSignal = 0;
-      const warp = (nMid - 0.5) * 0.022 * clamp01(v * 1.3);
+      const warp = (nMid - 0.5) * 0.02 * clamp01(v * 1.3);
       const aWarped = angle + warp;
 
       for (let i = 0; i < veinCount; i++) {
         const vein = veins[i];
-        const wob = Math.sin(dist * 15 + vein.wavePhase) * 0.003;
+        const wob = Math.sin(dist * 14 + vein.wavePhase) * 0.0028;
         const d = Math.abs(aWarped - (vein.angle + wob));
         if (d < vein.width * 2.2) {
-          const g = Math.exp(-(d * d) / (vein.width * vein.width * 0.7));
+          const g = Math.exp(-(d * d) / (vein.width * vein.width * 0.68));
           veinSignal += g * vein.strength;
         }
       }
 
-      const microStriae = Math.sin(aWarped * 185 + nMid * 2.2) * 0.5 + 0.5;
+      const microStriae = Math.sin(aWarped * 190 + nMid * 2.0) * 0.5 + 0.5;
       const veinMask =
-        Math.pow(clamp01(v * 1.48), 0.72) * (1 - 0.45 * Math.pow(clamp01((v - 0.82) / 0.18), 1.4));
-      const combinedVein = clamp01((veinSignal * 0.36 + microStriae * 0.09) * veinMask);
+        Math.pow(clamp01(v * 1.45), 0.7) * (1 - 0.35 * Math.pow(clamp01((v - 0.84) / 0.16), 1.4));
+      const combinedVein = clamp01((veinSignal * 0.34 + microStriae * 0.08) * veinMask);
 
-      // === Warm Rose-Coral Carrier Texture ===
-      // Multiplied by dynamic bloom-stage vertex colors in sakuyaBuilder.ts!
-      // Keeps warm subtle tonal gradation, deeper lower-belly richness, crisp translucent
-      // light shell-pink curled margin, and fine rose-tinted vascular venation.
-      const lowerBodyR = lerp(236, 232, wf);
-      const lowerBodyG = lerp(212, 214, wf);
-      const lowerBodyB = lerp(212, 210, wf);
+      // === Clear Sakura-Pink Velvety Carrier Texture ===
+      // Clean luminous neutral-cool carrier so vertex colors render true sakura pink
+      // (zero orange/apricot cast) with crisp pale rolled-edge highlights & subtle veining.
+      const lowerBodyR = lerp(246, 248, wf);
+      const lowerBodyG = lerp(236, 240, wf);
+      const lowerBodyB = lerp(240, 243, wf);
 
-      const upperBladeR = lerp(246, 248, wf);
-      const upperBladeG = lerp(232, 234, wf);
-      const upperBladeB = lerp(230, 228, wf);
+      const upperBladeR = lerp(251, 253, wf);
+      const upperBladeG = lerp(244, 248, wf);
+      const upperBladeB = lerp(247, 250, wf);
 
-      const bodyBlend = smoothstep(0.14, 0.82, v);
+      const bodyBlend = smoothstep(0.12, 0.8, v);
       let r = lerp(lowerBodyR, upperBladeR, bodyBlend);
       let g = lerp(lowerBodyG, upperBladeG, bodyBlend);
       let b = lerp(lowerBodyB, upperBladeB, bodyBlend);
 
-      // Subtle warm peach-apricot luminescence near lower-mid blade (gives authentic coral warmth)
-      const warmCore = Math.exp(-Math.pow((v - 0.38) / 0.34, 2)) * Math.exp(-(du * du) / 0.24);
-      r = lerp(r, 250, warmCore * 0.22);
-      g = lerp(g, 228, warmCore * 0.16);
-      b = lerp(b, 214, warmCore * 0.24);
+      // Very subtle pale ivory-white midrib streak visible on outer pointed petals (Photo 4)
+      const midribStreak =
+        Math.exp(-(du * du) / (0.00055 + v * 0.0006)) *
+        smoothstep(0.08, 0.32, v) *
+        (1 - smoothstep(0.75, 0.98, v)) *
+        lerp(0.12, 0.42, wf);
+      r = lerp(r, 254, midribStreak);
+      g = lerp(g, 252, midribStreak);
+      b = lerp(b, 253, midribStreak);
 
-      // Crisp pale pearly shell-pink highlight hugging the very edge of curled petals
-      // (recreates the delicate light-catching petal edges seen on the unfurling bud!)
-      const rimEdge = Math.pow(smoothstep(0.86, 0.995, Math.max(v, absDu * 1.94)), 1.6);
-      r = lerp(r, 254, rimEdge * 0.46);
-      g = lerp(g, 244, rimEdge * 0.48);
-      b = lerp(b, 244, rimEdge * 0.46);
+      // Crisp pale sakura-white highlight along the rolled upper side margins & pointed apex
+      const sideEdge = smoothstep(0.78, 0.99, absDu * 2.0) * smoothstep(0.42, 0.88, v);
+      const tipEdge = smoothstep(0.84, 0.995, v);
+      const rimEdge = clamp01(Math.max(sideEdge * 0.88, tipEdge));
+      r = lerp(r, 255, rimEdge * 0.55);
+      g = lerp(g, 252, rimEdge * 0.58);
+      b = lerp(b, 254, rimEdge * 0.56);
 
-      // Fine radiating rose-berry veining (slightly deeper warm crimson-rose lines)
-      r -= combinedVein * 5.5;
-      g -= combinedVein * 14.0;
-      b -= combinedVein * 12.5;
+      // Delicate sakura-pink radiating vascular veins (slightly deeper pink, never muddy)
+      const veinTint = combinedVein * lerp(1.0, 0.85, wf);
+      r -= veinTint * 3.0;
+      g -= veinTint * 12.5;
+      b -= veinTint * 7.5;
 
-      // Subtle organic watercolor petal mottling
-      const mottle = (nLo - 0.5) * 6.5 + (nMid - 0.5) * 4.0 + (nHi - 0.5) * 2.5;
-      r = Math.max(198, Math.min(254, r + mottle));
-      g = Math.max(176, Math.min(248, g + mottle * 0.88));
-      b = Math.max(176, Math.min(248, b + mottle * 0.86));
+      // Soft powdery organic mottling
+      const mottle = (nLo - 0.5) * 4.5 + (nMid - 0.5) * 3.0 + (nHi - 0.5) * 2.0;
+      r = Math.max(222, Math.min(255, r + mottle));
+      g = Math.max(206, Math.min(254, g + mottle * 0.92));
+      b = Math.max(212, Math.min(255, b + mottle * 0.94));
 
-      // Silky-velvety petal bump with fine radiating venation
-      const pillow = Math.sin(clamp01(v) * Math.PI) * 0.065;
+      // Fine papery-velvet petal bump with subtle central keel & radiating veins
+      const keelBump = Math.exp(-(du * du) / 0.004) * smoothstep(0.25, 0.9, v) * 0.05;
+      const pillow = Math.sin(clamp01(v) * Math.PI) * 0.045;
       const bump = clamp01(
         0.5 +
           pillow +
-          (combinedVein - 0.25) * 0.24 +
-          (nMid - 0.5) * 0.09 +
-          (nHi - 0.5) * 0.14 +
+          keelBump +
+          (combinedVein - 0.22) * 0.2 +
+          (nMid - 0.5) * 0.08 +
+          (nHi - 0.5) * 0.13 +
           fineGrain
       );
 
-      // Natural velvety-silk rose petal roughness (0.58..0.74) — prevents plastic specular washout
-      const rimSilky = Math.pow(clamp01(Math.max(v, absDu * 1.7)), 2.4);
+      // Soft velvety-matte sakura petal roughness (0.68..0.82) — authentic matte velvet, never plastic
+      const rimVelvet = Math.pow(clamp01(Math.max(v, absDu * 1.8)), 2.2);
       const rough = clamp01(
-        0.66 -
-          rimSilky * 0.06 +
-          combinedVein * 0.05 +
-          (nMid - 0.5) * 0.045 +
-          (nHi - 0.5) * 0.045
+        0.76 -
+          rimVelvet * 0.05 +
+          combinedVein * 0.045 +
+          (nMid - 0.5) * 0.04 +
+          (nHi - 0.5) * 0.04
       );
 
       const idx = (py * size + px) * 4;
@@ -305,13 +312,13 @@ export function createSakuyaSepalTextures(anisotropy = 4): ProceduralTextureSet 
       let g = lerp(80, 104, v * 0.45 + ridge) + (nLo - 0.5) * 14 + striae * 6;
       let b = lerp(30, 40, v * 0.4) + (nLo - 0.5) * 8;
 
-      // Signature copper-red / burgundy-bronze flush on the slender upper sepal tips & margins
-      const tipBronze = smoothstep(0.54, 0.96, v);
-      const marginBronze = smoothstep(0.62, 1.0, du) * smoothstep(0.28, 0.85, v) * 0.55;
-      const bronzeMask = clamp01(tipBronze * 0.82 + marginBronze * 0.48);
-      r = lerp(r, 146, bronzeMask);
-      g = lerp(g, 58, bronzeMask * 0.78);
-      b = lerp(b, 42, bronzeMask * 0.52);
+      // Subtle bronze-tint only at the very sepal tip (fresh green calyx matches Photo 5)
+      const tipBronze = smoothstep(0.76, 0.99, v);
+      const marginBronze = smoothstep(0.74, 1.0, du) * smoothstep(0.45, 0.9, v) * 0.35;
+      const bronzeMask = clamp01(tipBronze * 0.45 + marginBronze * 0.3);
+      r = lerp(r, 128, bronzeMask);
+      g = lerp(g, 72, bronzeMask * 0.55);
+      b = lerp(b, 48, bronzeMask * 0.35);
 
       // Silvery-white downy fuzz along the lower calyx edges & base (clearly visible on bud sepals)
       const edgeFuzz = clamp01((du - 0.8 + (nHi - 0.5) * 0.14) / 0.2);

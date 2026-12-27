@@ -94,7 +94,7 @@ interface PistilSpec {
 }
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5)); // ~137.507764 deg
-const PETAL_COUNT = 34;
+const PETAL_COUNT = 30;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -121,47 +121,49 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Botanical color progression for 'Konohanahime Sakuya' (木花姫 さくや), tuned directly
- * to the real plant's rich warm coral-rose / raspberry-pink coloration:
- * - 0.00..0.25 (つぼみ〜ほころび始め): Deep raspberry-crimson spiral heart (#BA2848),
- *     warm coral-salmon unfurling petals (#F47D80), deep antique berry-rose ovoid bud belly
- *     clasped by olive sepals (#A83B52), and crisp pale shell-pink curled rims (#FCC4C8).
- * - 0.58 (五〜七分咲き): Vivid warm rose-pink high center radiating into luminous coral-sakura
- *     mid & outer petals with warm berry-rose underside depth and light blush edges.
- * - 1.00 (満開): Softly airier warm coral-sakura pink while preserving a rich rosy heart.
+ * Botanical color progression for 'Konohanahime Sakuya' (木花姫 さくや), calibrated directly
+ * to the October bloom photographs (clear sakura-pink heart fading to frosty blush-white
+ * star-pointed outer petals with luminous pale rolled 剣弁 margins):
+ * - 0.00..0.25 (つぼみ〜ほころび始め): Clear sakura rose-pink spiral core wrapped by soft
+ *     pastel sakura-pink bud petals with crisp snow-blush edges.
+ * - 0.58 (五〜七分咲き): Luminous sakura rose-pink high center radiating into clear baby-sakura
+ *     mid star crown and pale frosty blush sakura-white outer pointed star petals, with snowy
+ *     blush-white light catching every tightly rolled sword-petal margin.
+ * - 1.00 (満開): Airy pastel sakura-white star opening gently to reveal pale-gold stamens
+ *     while keeping a soft sakura-pink heart.
  */
 const SAKUYA_COLOR_KEYFRAMES: SakuyaColorKeyframe[] = [
   {
     bloom: 0.0,
-    heart: { r: 0.68, g: 0.08, b: 0.2 },
-    mid: { r: 0.94, g: 0.34, b: 0.39 },
-    outerUpper: { r: 0.98, g: 0.46, b: 0.46 },
-    outerBelly: { r: 0.55, g: 0.15, b: 0.25 },
-    rim: { r: 1.0, g: 0.74, b: 0.76 },
+    heart: { r: 0.87, g: 0.3, b: 0.47 },
+    mid: { r: 0.94, g: 0.49, b: 0.63 },
+    outerUpper: { r: 0.96, g: 0.63, b: 0.74 },
+    outerBelly: { r: 0.92, g: 0.56, b: 0.68 },
+    rim: { r: 0.99, g: 0.89, b: 0.93 },
   },
   {
-    bloom: 0.24,
-    heart: { r: 0.72, g: 0.1, b: 0.23 },
-    mid: { r: 0.96, g: 0.38, b: 0.42 },
-    outerUpper: { r: 0.99, g: 0.49, b: 0.48 },
-    outerBelly: { r: 0.59, g: 0.17, b: 0.28 },
-    rim: { r: 1.0, g: 0.76, b: 0.78 },
+    bloom: 0.25,
+    heart: { r: 0.89, g: 0.33, b: 0.5 },
+    mid: { r: 0.95, g: 0.53, b: 0.67 },
+    outerUpper: { r: 0.96, g: 0.68, b: 0.78 },
+    outerBelly: { r: 0.94, g: 0.63, b: 0.74 },
+    rim: { r: 1.0, g: 0.91, b: 0.95 },
   },
   {
     bloom: 0.58,
-    heart: { r: 0.79, g: 0.18, b: 0.33 },
-    mid: { r: 0.97, g: 0.46, b: 0.5 },
-    outerUpper: { r: 0.99, g: 0.57, b: 0.59 },
-    outerBelly: { r: 0.69, g: 0.26, b: 0.38 },
-    rim: { r: 1.0, g: 0.81, b: 0.83 },
+    heart: { r: 0.9, g: 0.31, b: 0.49 },
+    mid: { r: 0.96, g: 0.55, b: 0.69 },
+    outerUpper: { r: 0.97, g: 0.74, b: 0.83 },
+    outerBelly: { r: 0.95, g: 0.69, b: 0.79 },
+    rim: { r: 1.0, g: 0.94, b: 0.97 },
   },
   {
     bloom: 1.0,
-    heart: { r: 0.84, g: 0.27, b: 0.42 },
-    mid: { r: 0.98, g: 0.55, b: 0.6 },
-    outerUpper: { r: 0.99, g: 0.66, b: 0.69 },
-    outerBelly: { r: 0.78, g: 0.38, b: 0.48 },
-    rim: { r: 1.0, g: 0.86, b: 0.88 },
+    heart: { r: 0.93, g: 0.46, b: 0.62 },
+    mid: { r: 0.97, g: 0.67, b: 0.78 },
+    outerUpper: { r: 0.98, g: 0.82, b: 0.88 },
+    outerBelly: { r: 0.96, g: 0.78, b: 0.85 },
+    rim: { r: 1.0, g: 0.95, b: 0.97 },
   },
 ];
 
@@ -225,32 +227,31 @@ function sampleSakuyaPalette(bloom: number, out: SampledSakuyaPalette): SampledS
 const _tmpSakuyaColor = new THREE.Color();
 
 /**
- * Evaluates the radial half-width profile of a Rosa Orientis Mini
- * 'Konohanahime Sakuya' (木花姫 さくや) petal:
- * - Graceful, full-shouldered miniature-rose high-centered form:
- *   * In the bud / just-opening stage, petals hold lush, softly rounded broad-oval shoulders
- *     (like the gracefully unfurling cupped outer petal in real photos)
- *   * As the flower opens, mid-to-outer petals resolve cleanly into dainty pointed 剣弁 tips.
+ * Evaluates the FLAT (unfolded) botanical half-width profile of a Konohanahime Sakuya petal.
+ * Real rose 剣弁 petals are NOT cut into skinny concave needles — they are broad, lush obovate
+ * petals whose upper-left and upper-right rounded corners fold/roll smoothly backward along two
+ * straight diagonal fold lines meeting at v = 1.0! Keeping the flat profile broad provides real
+ * geometric petal area to form the crisp, thick rolled bevels seen in Photos 3, 4, and 5.
  */
 function sakuyaPetalWidthProfile(v: number, t: number, bloom: number): number {
   const vv = clamp01(v);
-  const openPoint = smoothstep(0.18, 0.65, bloom);
-  const starFactor = smoothstep(0.28, 0.9, t) * lerp(0.32, 1.0, openPoint);
-  const peakV = lerp(0.66, 0.59, starFactor);
-  const claw = lerp(0.18, 0.22, starFactor) * Math.pow(1 - vv, 2.3);
+  const openPoint = smoothstep(0.14, 0.58, bloom);
+  const starFactor = smoothstep(0.16, 0.82, t) * lerp(0.32, 1.0, openPoint);
+  const peakV = lerp(0.62, 0.54, starFactor);
+  const claw = lerp(0.24, 0.3, starFactor) * Math.pow(1 - vv, 2.0);
 
   if (vv <= peakV) {
     const f = vv / peakV;
-    const roundedRise = Math.pow(Math.sin(f * Math.PI * 0.5), lerp(0.42, 0.5, starFactor));
-    return Math.max(0, claw + roundedRise * lerp(0.98, 1.04, starFactor));
+    const roundedRise = Math.pow(Math.sin(f * Math.PI * 0.5), lerp(0.46, 0.54, starFactor));
+    return Math.max(0, claw + roundedRise * lerp(0.98, 1.06, starFactor));
   }
 
   const f = (vv - peakV) / (1 - peakV);
-  // Lush rounded-oval crown on buds & inner spiral; gracefully refined 剣弁 point as bloom opens
-  const power = lerp(0.42, 0.72, starFactor);
-  const flank = Math.pow(1 - f, power);
-  const crispTip = 1 - Math.pow(f, 3.0) * lerp(0.015, 0.08, starFactor);
-  return Math.max(0, flank * crispTip * lerp(0.98, 1.04, starFactor));
+  // Broad rounded-to-straight shoulders (power < 1) so the upper ears have generous material
+  // to roll cleanly backward behind the straight origami triangle crease!
+  const power = lerp(0.52, 0.78, starFactor);
+  const flank = Math.pow(Math.max(0, 1 - f), power);
+  return Math.max(0, flank * lerp(0.98, 1.06, starFactor));
 }
 
 /**
@@ -337,71 +338,76 @@ function updateSakuyaPetalGeometryAndColor(
   const cols = segsU + 1;
   const rows = segsV + 1;
 
-  // Inner high-center cone (t = 0..0.44) vs outer airy skirt (t = 0.36..1.0)
-  const coneFactor = 1 - smoothstep(0.24, 0.54, t);
-  const skirtFactor = smoothstep(0.32, 0.8, t);
-  const starFactor = smoothstep(0.28, 0.88, t);
+  // Inner high-center spiral core (t = 0..0.28) vs mid origami crown (0.28..0.78) vs outer star guard (0.78..1.0)
+  const coneFactor = 1 - smoothstep(0.18, 0.42, t);
+  const skirtFactor = smoothstep(0.24, 0.72, t);
+  const starFactor = smoothstep(0.18, 0.82, t);
   const outerFactor = Math.pow(t, 1.0);
-  const outermostUnfurl = smoothstep(0.76, 1.0, t);
+  const outerStarGuard = smoothstep(0.74, 0.98, t);
 
-  // Inner high-center stays neatly coiled until bloom > 0.66, then opens smoothly
-  const skirtOpen = Math.pow(bloom, 0.88);
-  const coneOpen = smoothstep(0.66, 1.0, bloom);
-  const openBlend = lerp(coneOpen, skirtOpen, smoothstep(0.16, 0.6, t));
+  // Inner high-center stays neatly coiled through exhibition bloom (0.58..0.68), then opens gracefully
+  const skirtOpen = Math.pow(bloom, 0.85);
+  const coneOpen = smoothstep(0.72, 1.0, bloom);
+  const openBlend = lerp(coneOpen, skirtOpen, smoothstep(0.14, 0.52, t));
 
-  // Graceful slender-ovoid bud proportions -> poised miniature-rose exhibition bloom
+  // Strong height progression toward outer guard ring creates the unmistakable 5–6 pointed star!
   const height =
-    lerp(1.02, 1.08, Math.pow(t, 0.88)) * heightScale * lerp(0.96, 1.04, bloom);
+    (lerp(0.86, 1.18, Math.pow(t, 0.9)) + outerStarGuard * 0.16 * smoothstep(0.24, 0.62, bloom)) *
+    heightScale *
+    lerp(0.94, 1.05, bloom);
   const maxHalfWidth =
-    lerp(0.33, 0.7, Math.pow(t, 0.64)) * widthScale * lerp(0.86, 1.02, bloom);
+    lerp(0.38, 0.84, Math.pow(t, 0.6)) * widthScale * lerp(0.88, 1.04, bloom);
 
-  // Sleek ovoid bud base clasped snugly by sepals -> graceful widening as flower opens
-  const budRBase = lerp(0.02, 0.145, Math.pow(t, 1.22));
-  const openRBase = lerp(0.155, 0.275, Math.pow(t, 1.05));
+  // Neat high-centered bud base -> snug overlapping base when open (zero receptacle gap!)
+  const budRBase = lerp(0.018, 0.135, Math.pow(t, 1.2));
+  const openRBase = lerp(0.11, 0.215, Math.pow(t, 1.02));
   const rBase =
-    lerp(budRBase, openRBase, lerp(coneOpen, smoothstep(0.06, 0.92, bloom), smoothstep(0.0, 0.55, t))) +
+    lerp(budRBase, openRBase, lerp(coneOpen, smoothstep(0.06, 0.92, bloom), smoothstep(0.0, 0.52, t))) +
     radialJitter;
 
-  // Gently elevated center spire
+  // Proud elevated high center (高芯) stepping cleanly down to the flat-spreading star guard petals
   const yBase =
-    lerp(0.15, -0.05, Math.pow(t, 0.86)) -
+    lerp(0.18, -0.025, Math.pow(t, 0.84)) -
     coneOpen * coneFactor * 0.08 -
-    smoothstep(0.68, 1.0, bloom) * outerFactor * 0.028;
+    smoothstep(0.68, 1.0, bloom) * outerFactor * 0.025;
 
-  // Spine tilt: snug upright ovoid bud with outermost petals gently peeling first around bloom 0.20..0.32
+  // Spine tilt: crisp 4-tier architectural silhouette matching October photos:
+  // 1) Inner core stands upright (high center), 2) Inner-mid rises 35..58 deg,
+  // 3) Outer-mid flares 62..88 deg, 4) Outermost star guard petals spread 92..120 deg!
   const budTilt =
-    lerp(0.01, 0.13, Math.pow(t, 1.35)) +
-    outermostUnfurl * smoothstep(0.12, 0.3, bloom) * 0.22;
+    lerp(0.01, 0.14, Math.pow(t, 1.35)) +
+    outerStarGuard * smoothstep(0.12, 0.3, bloom) * 0.24;
   const exhibitionTilt =
-    lerp(0.08, 0.48, smoothstep(0.0, 0.52, t)) +
-    skirtFactor * lerp(0.24, 0.76, smoothstep(0.42, 1.0, t));
-  const fullOpenTilt = lerp(0.74, 1.44, Math.pow(t, 0.84));
+    lerp(0.06, 0.52, smoothstep(0.0, 0.42, t)) +
+    skirtFactor * lerp(0.34, 0.96, smoothstep(0.32, 0.96, t)) +
+    outerStarGuard * 0.26;
+  const fullOpenTilt = lerp(0.72, 1.85, Math.pow(t, 0.78));
 
-  const tiltStage1 = lerp(budTilt, exhibitionTilt, smoothstep(0.08, 0.62, bloom));
+  const tiltStage1 = lerp(budTilt, exhibitionTilt, smoothstep(0.06, 0.58, bloom));
   const tilt =
-    lerp(tiltStage1, fullOpenTilt, smoothstep(0.6, 1.0, bloom)) +
-    tiltJitter * (0.28 + 0.72 * bloom);
+    lerp(tiltStage1, fullOpenTilt, smoothstep(0.58, 1.0, bloom)) +
+    tiltJitter * (0.25 + 0.75 * bloom);
 
-  // Lush plump ovoid belly on the bud (cradled by the green sepals) + graceful upper cup
-  // + crisp curled lip on unfurling petals + Sakuya's subtle inward-upward tip flick when open!
+  // Lower-half cupped belly + crisp straightened upper sword-blade (tips project cleanly outward,
+  // NOT flopping into a round U-curl!) with outer guard petals gently arching downward.
   const bellyBulgeAngle =
-    lerp(0.24, 0.2, skirtFactor) * lerp(1.06, 0.56, openBlend);
+    lerp(0.22, 0.16, skirtFactor) * lerp(1.0, 0.48, openBlend);
   const upperCupAngle =
-    lerp(0.46, 0.3, skirtFactor) * lerp(1.08, 0.44, openBlend);
+    lerp(0.42, 0.22, skirtFactor) * lerp(1.05, 0.36, openBlend);
   const baseLipCurl =
-    lerp(0.12, 0.54, Math.pow(t, 1.08)) *
-      lerp(0.18, 0.94, openBlend) +
-    outermostUnfurl * smoothstep(0.12, 0.35, bloom) * (1 - smoothstep(0.45, 0.72, bloom)) * 0.24;
+    lerp(0.08, 0.3, Math.pow(t, 1.05)) * lerp(0.16, 0.85, openBlend) +
+    outerStarGuard * smoothstep(0.2, 0.65, bloom) * 0.14;
 
-  // Signature inward-upward flick right near the pointed apex once bloom opens past bud stage
-  const tipInwardFlickAngle =
-    lerp(0.1, 0.32, starFactor) *
+  // Crisp subtle prow poise right at the sword-point on mid crown petals
+  const tipProwAngle =
+    lerp(0.08, 0.2, starFactor) *
+    (1 - outerStarGuard * 0.75) *
     inwardFlickScale *
-    smoothstep(0.32, 0.74, bloom) *
-    (1 - smoothstep(0.86, 1.0, bloom) * 0.32);
+    smoothstep(0.26, 0.68, bloom) *
+    (1 - smoothstep(0.88, 1.0, bloom) * 0.35);
 
   const baseCupRadius =
-    lerp(0.17, 0.78, Math.pow(t, 0.98)) * lerp(0.74, 1.32, openBlend);
+    lerp(0.16, 0.96, Math.pow(t, 0.95)) * lerp(0.74, 1.52, openBlend);
 
   const sy: number[] = new Array(rows);
   const sz: number[] = new Array(rows);
@@ -413,15 +419,15 @@ function updateSakuyaPetalGeometryAndColor(
   let curZ = 0;
 
   const evalPhi = (vv: number): number => {
-    const cupPhase = smoothstep(0.1, 0.66, vv);
-    const lipPhase = Math.pow(smoothstep(0.52, 0.95, vv), 1.55);
-    const flickPhase = Math.pow(smoothstep(0.78, 1.0, vv), 1.45);
+    const cupPhase = smoothstep(0.08, 0.58, vv);
+    const lipPhase = Math.pow(smoothstep(0.46, 0.96, vv), 1.4);
+    const prowPhase = Math.pow(smoothstep(0.72, 1.0, vv), 1.5);
     return (
       tilt +
-      bellyBulgeAngle * (1 - smoothstep(0.0, 0.44, vv)) -
-      upperCupAngle * Math.sin(cupPhase * Math.PI * 0.86) +
+      bellyBulgeAngle * (1 - smoothstep(0.0, 0.4, vv)) -
+      upperCupAngle * Math.sin(cupPhase * Math.PI * 0.88) +
       baseLipCurl * lipPhase -
-      tipInwardFlickAngle * flickPhase
+      tipProwAngle * prowPhase
     );
   };
 
@@ -437,11 +443,18 @@ function updateSakuyaPetalGeometryAndColor(
     }
   }
 
-  // Precompute whorl blend factors for dynamic per-vertex coloring
-  const innerZone = 1 - smoothstep(0.05, 0.5, t);
-  const midToOuter = smoothstep(0.28, 0.95, t);
-  const outerBellyWhorl = smoothstep(0.46, 0.96, t);
-  const budDeepness = 1 - smoothstep(0.18, 0.68, bloom);
+  // Precompute whorl blend factors for clear sakura-pink vertex coloring
+  const innerZone = 1 - smoothstep(0.04, 0.46, t);
+  const midToOuter = smoothstep(0.28, 0.94, t);
+  const outerGuardFrost = smoothstep(0.72, 0.98, t);
+  const outerBellyWhorl = smoothstep(0.5, 0.96, t);
+  const budDeepness = 1 - smoothstep(0.18, 0.65, bloom);
+  const openQuill = smoothstep(0.14, 0.56, bloom);
+
+  // Straight-edge origami triangle reference at fold start (engages early on mid-rings too!)
+  const vFoldStart = lerp(0.46, 0.34, starFactor);
+  const foldStartHalfW = maxHalfWidth * sakuyaPetalWidthProfile(vFoldStart, t, bloom);
+  const foldStrength = lerp(0.28, 1.0, smoothstep(0.08, 0.52, t)) * openQuill;
 
   for (let j = 0; j < rows; j++) {
     const v = j / segsV;
@@ -457,86 +470,140 @@ function updateSakuyaPetalGeometryAndColor(
     const tanY = Math.cos(phi);
     const tanZ = Math.sin(phi);
 
-    const cupRadius = baseCupRadius + v * lerp(0.06, 0.26, t) * lerp(0.48, 1.26, openBlend);
-    const maxWrapAngle = lerp(1.56, 0.76, outerFactor) * lerp(1.1, 0.68, openBlend);
+    // Flatten the transverse cup smoothly in the upper sword-blade so mid & outer star layers
+    // form nested rotated straight-edged origami triangles/stars (Photos 3, 4, 5)!
+    const upperFlatten = smoothstep(0.34, 0.86, v) * lerp(0.3, 1.0, starFactor) * openQuill;
+    const cupRadius =
+      baseCupRadius + v * lerp(0.1, 0.52, t) * lerp(0.5, 1.52, openBlend);
+    const maxWrapAngle = lerp(1.5, 0.56, outerFactor) * lerp(1.08, 0.52, openBlend);
 
-    // Rolled-back side shoulders develop smoothly as petals open into 剣弁 points
-    const shoulderCurlV = Math.pow(smoothstep(0.44, 0.96, v), 1.48);
-    const shoulderCurlStrength =
-      lerp(0.035, 0.19, Math.pow(t, 0.9)) * lerp(0.14, 0.96, openBlend) * height;
+    // === True Botanical Origami 剣弁 Fold (Straight-Edged Triangle + Rolled-Under Ears!) ===
+    // Straight diagonal fold lines from (foldStartHalfW, vFoldStart) to (0, 1.0) give crisp
+    // ~56..66 deg star points on both mid crown and outer guard whorls; gentle apex roll taper
+    // right at v=0.92..1.0 ensures a razor-clean point with zero double-fold pinch!
+    let rollHingeS = 1.0;
+    let rollTotal = 0.0;
+    if (v > vFoldStart && halfW > 1e-5 && foldStrength > 0.02) {
+      const fTri = (v - vFoldStart) / (1 - vFoldStart);
+      const triWidth = foldStartHalfW * Math.pow(Math.max(0, 1 - fTri), 0.96);
+      const targetS = clamp01(triWidth / halfW);
+      const creaseRamp = smoothstep(0.0, 0.2, fTri) * foldStrength;
+      rollHingeS = lerp(1.0, Math.max(0.12, targetS * 0.92), creaseRamp);
+      const tipCleanTaper = 1 - smoothstep(0.92, 1.0, v) * 0.65;
+      rollTotal =
+        smoothstep(0.0, 0.28, fTri) *
+        tipCleanTaper *
+        foldStrength *
+        lerp(1.75, 2.58, smoothstep(0.14, 0.78, t)) *
+        (0.92 + tipPointiness * 0.09);
+    }
 
-    const apexMask = Math.pow(smoothstep(0.58, 1.0, v), 1.38);
+    const apexMask = Math.pow(smoothstep(0.62, 1.0, v), 1.45);
 
     // Vertical color envelopes
-    const lowerBellyV = 1 - smoothstep(0.22, 0.78, v);
-    const upperBladeV = smoothstep(0.24, 0.84, v);
-    const tipRimV = smoothstep(0.87, 0.995, v);
-    const clawAO = lerp(0.74, 1.0, smoothstep(0.0, 0.32, v));
+    const lowerBellyV = 1 - smoothstep(0.18, 0.72, v);
+    const upperBladeV = smoothstep(0.22, 0.82, v);
+    const tipRimV = smoothstep(0.88, 0.995, v);
+    const clawCreamV = Math.pow(1 - smoothstep(0.0, 0.16, v), 1.6);
+    const clawAO = lerp(0.84, 1.0, smoothstep(0.0, 0.28, v));
 
     for (let i = 0; i < cols; i++) {
       const u = i / segsU;
       const s = u * 2 - 1;
       const absS = Math.abs(s);
+      const signS = s < 0 ? -1 : 1;
       const s2 = s * s;
-      const smoothAbsS = Math.sqrt(s2 + 0.08) - Math.sqrt(0.08);
 
-      // Refined central keel + dainty pointed apex (soft in bud, crisper as bloom opens)
-      const tipDome = Math.max(0, 1 - smoothAbsS * 1.18);
+      // Subtle firm central point projection (very gentle — NEVER pulls into a spike!)
+      const tipDome = Math.max(0, 1 - absS * 1.15);
       const tipLift =
-        apexMask *
-        tipDome *
-        tipPointiness *
-        lerp(0.008, 0.036, starFactor * lerp(0.25, 1.0, smoothstep(0.22, 0.66, bloom))) *
+        apexMask * tipDome * tipPointiness * lerp(0.008, 0.028, starFactor * openQuill) * height;
+
+      // Subtle crisp keel crest down the upper center
+      const keelCrease =
+        -Math.exp(-(s2) / 0.08) *
+        smoothstep(0.42, 0.96, v) *
+        starFactor *
+        openQuill *
+        0.018 *
         height;
 
-      const arc = s * halfW;
-      const wrapScale = (0.8 + 0.2 * Math.sin(v * Math.PI * 0.9)) * (0.94 + cupJitter * 0.14);
-      const rawTheta = (arc / Math.max(0.1, cupRadius)) * wrapScale;
+      // 1) Base concave cup across the flat front triangle (up to the straight diagonal crease)
+      const innerAbsS = Math.min(absS, rollHingeS);
+      const arcInner = signS * innerAbsS * halfW;
+      const wrapScale =
+        (0.82 + 0.18 * Math.sin(v * Math.PI * 0.9)) *
+        (0.95 + cupJitter * 0.12) *
+        (1 - upperFlatten * 0.62);
+      const rawTheta = (arcInner / Math.max(0.1, cupRadius)) * wrapScale;
       const thetaWrap = Math.max(-maxWrapAngle, Math.min(maxWrapAngle, rawTheta));
 
       let px = Math.sin(thetaWrap) * cupRadius;
-      px = lerp(px, arc, starFactor * 0.3 * lerp(0.15, 1.0, openBlend));
+      px = lerp(px, arcInner, starFactor * 0.54 * openQuill);
+      const cupDepth =
+        -(1 - Math.cos(thetaWrap)) *
+        cupRadius *
+        lerp(0.9, 0.36, outerFactor) *
+        (1 - upperFlatten * 0.56);
 
-      const cupDepth = -(1 - Math.cos(thetaWrap)) * cupRadius * lerp(0.95, 0.52, outerFactor);
+      // 2) Origami C1 Cylindrical Backward Roll for the rounded outer ears (absS > rollHingeS)
+      let scrollOut = 0;
+      let scrollBackTan = 0;
+      let scrollCrestMask = 0;
+      if (absS > rollHingeS && halfW > 1e-5) {
+        const wRoll = (absS - rollHingeS) / Math.max(1e-5, 1 - rollHingeS);
+        const stripLen = (1 - rollHingeS) * halfW;
+        if (rollTotal < 1e-4) {
+          px += signS * wRoll * stripLen;
+        } else {
+          // Compact tight scroll radius so the rolled lip reads crisp and architectural (Photo 5!)
+          const alpha = wRoll * rollTotal;
+          const rRoll = (stripLen / rollTotal) * 0.88;
+          // At alpha > pi/2, sin(alpha) turns back inward, cleanly tucking the ear behind the straight crease!
+          const dx = rRoll * Math.sin(alpha);
+          const dn = rRoll * (1 - Math.cos(alpha));
+          px += signS * dx;
+          scrollOut = dn * 1.05;
+          scrollBackTan = -dn * 0.38;
+          // Peaks right along the visible rolled bevel crest (alpha ≈ 35..105 deg)!
+          scrollCrestMask =
+            Math.sin(clamp01(wRoll * 1.15) * Math.PI * 0.85) * smoothstep(0.35, 1.5, rollTotal);
+        }
+      }
 
-      // Neat ovoid pinch on inner spiral spire
-      const conePinch = smoothstep(0.36, 1.0, v) * coneFactor * lerp(0.3, 0.03, coneOpen);
+      // Tight plump spiral pinch on the innermost rosebud heart only
+      const conePinch = smoothstep(0.34, 1.0, v) * coneFactor * lerp(0.28, 0.03, coneOpen);
       px *= 1 - conePinch;
 
-      // Delicate rolled-back shoulders framing the pointed apex
-      const marginRollBlend = lerp(s2, Math.pow(Math.max(0, smoothAbsS), 1.55), starFactor * 0.58);
-      const curlAngle =
-        marginRollBlend * shoulderCurlV * lerp(0.2, 0.85, t) * lerp(0.16, 1.0, openBlend);
-      const flankBack = Math.sin(curlAngle) * shoulderCurlStrength * 0.58;
-      const flankOut = (1 - Math.cos(curlAngle)) * shoulderCurlStrength * 0.66;
-
-      // Subtle inward cupping at the very pointed tip when open
-      const tipInwardPull =
-        -Math.pow(smoothstep(0.74, 1.0, v), 1.65) *
+      // Subtle crisp poise right at the tip on mid crown petals
+      const tipPoisePull =
+        -Math.pow(smoothstep(0.76, 1.0, v), 1.6) *
         tipDome *
-        lerp(0.01, 0.038, starFactor) *
+        lerp(0.006, 0.02, starFactor) *
+        (1 - outerStarGuard * 0.82) *
         inwardFlickScale *
-        smoothstep(0.28, 0.72, bloom) *
+        openQuill *
         height;
 
-      // Whisper-light organic edge undulation
-      const edgeMask = Math.pow(v, 1.55) * (0.2 + 0.8 * s2);
+      // Whisper-light organic variation
+      const edgeMask = Math.pow(v, 1.65) * (0.2 + 0.8 * s2);
       const ripple =
-        Math.sin(s * 3.0 + rufflePhase + v * 1.9) *
+        Math.sin(s * 2.6 + rufflePhase + v * 1.7) *
         ruffleAmp *
+        0.42 *
         edgeMask *
         (0.4 + 0.6 * outerFactor);
 
-      const normalOffset = cupDepth + flankOut + tipInwardPull + ripple;
-      const tangentOffset = tipLift - flankBack * 0.34;
+      const normalOffset = cupDepth + scrollOut + keelCrease + tipPoisePull + ripple;
+      const tangentOffset = tipLift + scrollBackTan;
 
-      let finalX = px * (1 - curlAngle * 0.06 * outerFactor);
+      let finalX = px;
       let finalY = spineY + normY * normalOffset + tanY * tangentOffset;
       let finalZ = spineZ + normZ * normalOffset + tanZ * tangentOffset;
 
-      // Gentle spiral nesting in the high center
+      // Graceful spiral nesting in the high center
       const spiralTwist =
-        twistOffset * v * lerp(0.96, 0.35, coneOpen) * (0.65 + 0.35 * coneFactor);
+        twistOffset * v * lerp(0.95, 0.3, coneOpen) * (0.7 + 0.3 * coneFactor);
       const cosTw = Math.cos(spiralTwist);
       const sinTw = Math.sin(spiralTwist);
       const tx = finalX * cosTw - finalZ * sinTw;
@@ -549,40 +616,53 @@ function updateSakuyaPetalGeometryAndColor(
       arr[idx + 1] = finalY + yBase;
       arr[idx + 2] = finalZ + rBase;
 
-      // === Dynamic Warm Coral-Rose & Raspberry-Heart Vertex Coloring ===
-      // 1. Base gradient across whorls: mid coral-rose -> warm coral-salmon outer upper blade
+      // === Dynamic Clear Sakura-Pink -> Pastel Blush-Sakura Star Vertex Coloring ===
+      // 1. Base gradient across whorls: clear sakura-pink mid crown -> pale blush-sakura outer star
       let cr = lerp(pal.midR, pal.outerUpperR, midToOuter * (0.35 + 0.65 * upperBladeV));
       let cg = lerp(pal.midG, pal.outerUpperG, midToOuter * (0.35 + 0.65 * upperBladeV));
       let cb = lerp(pal.midB, pal.outerUpperB, midToOuter * (0.35 + 0.65 * upperBladeV));
 
-      // 2. Deep saturated raspberry-rose spiral heart (inner whorls & lower throat)
+      // 2. Outermost star petals soften gently toward frosted blush sakura-white near outer tips
+      const guardPale = outerGuardFrost * smoothstep(0.42, 0.94, v) * 0.34;
+      cr = lerp(cr, pal.rimR, guardPale);
+      cg = lerp(cg, pal.rimG, guardPale);
+      cb = lerp(cb, pal.rimB, guardPale);
+
+      // 3. Clear sakura rose-pink spiral heart (inner whorls & cupped inner petal centers)
       const heartMask = clamp01(
-        innerZone * (1 - smoothstep(0.78, 0.99, v) * 0.38) +
-          (1 - midToOuter) * lowerBellyV * 0.42
+        innerZone * (1 - smoothstep(0.84, 0.99, v) * 0.38) +
+          (1 - midToOuter) * lowerBellyV * 0.38
       );
       cr = lerp(cr, pal.heartR, heartMask);
       cg = lerp(cg, pal.heartG, heartMask);
       cb = lerp(cb, pal.heartB, heartMask);
 
-      // 3. Rich dusty berry-rose flush on the lower ovoid belly of outer petals (hugged by sepals!)
+      // 4. Gentle deeper sakura blush on lower outer belly
       const bellyMask =
-        outerBellyWhorl * lowerBellyV * lerp(0.58, 0.95, budDeepness) * (1 - absS * 0.18);
+        outerBellyWhorl * lowerBellyV * lerp(0.32, 0.68, budDeepness) * (1 - absS * 0.22);
       cr = lerp(cr, pal.outerBellyR, bellyMask);
       cg = lerp(cg, pal.outerBellyG, bellyMask);
       cb = lerp(cb, pal.outerBellyB, bellyMask);
 
-      // 4. Crisp luminous pale shell-pink edge highlight right along the curled upper rim
-      const sideEdgeRim = smoothstep(0.82, 1.0, absS) * smoothstep(0.54, 0.95, v) * 0.34;
-      const rimMask = clamp01(tipRimV * (0.68 + 0.32 * (1 - absS * 0.45)) + sideEdgeRim);
-      const rimStrength = lerp(0.58, 0.5, outerFactor);
+      // 5. Crisp snowy sakura-white highlight hugging the folded 剣弁 bevel crest & sharp tip!
+      //    (Reproduces the luminous pale rolled edge line visible on every petal in Photos 4 & 5)
+      const sideEdgeRim = smoothstep(0.84, 1.0, absS) * smoothstep(0.45, 0.92, v) * 0.42;
+      const scrollRim = scrollCrestMask * 0.68;
+      const rimMask = clamp01(Math.max(tipRimV * 0.72, sideEdgeRim, scrollRim));
+      const rimStrength = lerp(0.58, 0.72, outerFactor);
       cr = lerp(cr, pal.rimR, rimMask * rimStrength);
       cg = lerp(cg, pal.rimG, rimMask * rimStrength);
       cb = lerp(cb, pal.rimB, rimMask * rimStrength);
 
-      // 5. Warm rose throat AO (deepens crimson-rose rather than turning muddy gray)
-      cr *= lerp(clawAO, 1.0, 0.62);
-      cg *= lerp(clawAO, 1.0, 0.14);
-      cb *= lerp(clawAO, 1.0, 0.26);
+      // 6. Faint natural ivory-cream claw glow right at the hidden receptacle base
+      cr = lerp(cr, 0.94, clawCreamV * 0.26);
+      cg = lerp(cg, 0.92, clawCreamV * 0.3);
+      cb = lerp(cb, 0.82, clawCreamV * 0.24);
+
+      // 7. Soft rosy ambient occlusion in the deep throat (stays rosy-sakura, never muddy gray)
+      cr *= lerp(clawAO, 1.0, 0.74);
+      cg *= lerp(clawAO, 1.0, 0.24);
+      cb *= lerp(clawAO, 1.0, 0.4);
 
       _tmpSakuyaColor.setRGB(clamp01(cr), clamp01(cg), clamp01(cb), THREE.SRGBColorSpace);
       colArr[idx] = _tmpSakuyaColor.r;
@@ -649,17 +729,17 @@ function updateSepalGeometry(sepal: SepalData, bloom: number): void {
   const cols = segsU + 1;
   const rows = segsV + 1;
 
-  // Long graceful rose sepals with delicate whip-like copper-red tips extending above the bud
-  const length = 1.46 * lengthScale;
-  const maxHalfW = 0.145 * widthScale;
+  // Graceful slender green rose sepals — tuck neatly beneath the open star bloom (Photo 5)
+  const length = 1.18 * lengthScale;
+  const maxHalfW = 0.135 * widthScale;
 
   // Authentic rose calyx reflex timing:
-  // - bloom = 0.0..0.24 (bud -> just unfurling): sepals clasp the ovoid bud belly & rise upright past the apex!
-  // - bloom = 0.25..0.60 -> 1.0: sepals peel cleanly outward and reflex downward below the open bloom
-  const peelOpen = smoothstep(0.18, 0.72, bloom);
-  const fullReflex = smoothstep(0.55, 1.0, bloom);
-  const baseTilt = lerp(0.08, 1.42, peelOpen) + fullReflex * 0.56;
-  const extraCurl = lerp(0.09, 0.92, peelOpen) + fullReflex * 0.36 + curlJitter * lerp(0.35, 1.0, peelOpen);
+  // - bloom = 0.0..0.24: sepals clasp the bud belly & rise upright
+  // - bloom = 0.25..0.60 -> 1.0: sepals reflex cleanly downward below the outer star petals
+  const peelOpen = smoothstep(0.18, 0.66, bloom);
+  const fullReflex = smoothstep(0.5, 1.0, bloom);
+  const baseTilt = lerp(0.08, 1.72, peelOpen) + fullReflex * 0.48;
+  const extraCurl = lerp(0.09, 1.02, peelOpen) + fullReflex * 0.32 + curlJitter * lerp(0.35, 1.0, peelOpen);
 
   for (let j = 0; j < rows; j++) {
     const v = j / segsV;
@@ -947,60 +1027,60 @@ function createSakuyaMaterials(maxAnisotropy: number): SakuyaMaterials {
   const stemTextures = createStemTextures(maxAnisotropy);
   textureSets.push(innerTex, midTex, outerTex, sepalTextures, leafTextures, stemTextures);
 
-  // Velvety-silk warm coral-rose petals with rich raspberry subsurface depth (never milky-white)
+  // Soft powdery-velvet clear sakura-pink petals with restrained luminous sheen
   const petalBands: THREE.MeshPhysicalMaterial[] = [
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#ffffff'),
       map: innerTex.map,
       bumpMap: innerTex.bumpMap,
-      bumpScale: 0.014,
+      bumpScale: 0.012,
       roughnessMap: innerTex.roughnessMap,
       roughness: 1.0,
       metalness: 0.0,
       vertexColors: true,
-      emissive: new THREE.Color('#9a1e3c'),
-      emissiveIntensity: 0.075,
-      sheen: 0.42,
-      sheenColor: new THREE.Color('#ffadb4'),
-      sheenRoughness: 0.58,
-      clearcoat: 0.05,
-      clearcoatRoughness: 0.52,
+      emissive: new THREE.Color('#d2547e'),
+      emissiveIntensity: 0.045,
+      sheen: 0.34,
+      sheenColor: new THREE.Color('#ffccd9'),
+      sheenRoughness: 0.66,
+      clearcoat: 0.01,
+      clearcoatRoughness: 0.72,
       side: THREE.DoubleSide,
     }),
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#ffffff'),
       map: midTex.map,
       bumpMap: midTex.bumpMap,
-      bumpScale: 0.013,
+      bumpScale: 0.011,
       roughnessMap: midTex.roughnessMap,
       roughness: 1.0,
       metalness: 0.0,
       vertexColors: true,
-      emissive: new THREE.Color('#ba3a4e'),
-      emissiveIntensity: 0.055,
-      sheen: 0.4,
-      sheenColor: new THREE.Color('#ffbec2'),
-      sheenRoughness: 0.6,
-      clearcoat: 0.05,
-      clearcoatRoughness: 0.54,
+      emissive: new THREE.Color('#e084a4'),
+      emissiveIntensity: 0.032,
+      sheen: 0.32,
+      sheenColor: new THREE.Color('#ffdbe6'),
+      sheenRoughness: 0.68,
+      clearcoat: 0.01,
+      clearcoatRoughness: 0.74,
       side: THREE.DoubleSide,
     }),
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#ffffff'),
       map: outerTex.map,
       bumpMap: outerTex.bumpMap,
-      bumpScale: 0.013,
+      bumpScale: 0.011,
       roughnessMap: outerTex.roughnessMap,
       roughness: 1.0,
       metalness: 0.0,
       vertexColors: true,
-      emissive: new THREE.Color('#c44c58'),
-      emissiveIntensity: 0.04,
-      sheen: 0.38,
-      sheenColor: new THREE.Color('#ffccd0'),
-      sheenRoughness: 0.62,
-      clearcoat: 0.04,
-      clearcoatRoughness: 0.56,
+      emissive: new THREE.Color('#e8aec2'),
+      emissiveIntensity: 0.022,
+      sheen: 0.3,
+      sheenColor: new THREE.Color('#ffe8f0'),
+      sheenRoughness: 0.7,
+      clearcoat: 0.01,
+      clearcoatRoughness: 0.76,
       side: THREE.DoubleSide,
     }),
   ];
@@ -1198,11 +1278,11 @@ function buildSakuyaFlowerHead(mats: SakuyaMaterials, lod: SakuyaHeadLod) {
   receptacleMesh.receiveShadow = true;
   flowerHead.add(receptacleMesh);
 
-  const discGeo = new THREE.CylinderGeometry(0.22, 0.165, 0.08, lod.lowPolyStamen ? 14 : 24);
+  const discGeo = new THREE.CylinderGeometry(0.15, 0.12, 0.06, lod.lowPolyStamen ? 14 : 24);
   geometries.push(discGeo);
   const discMesh = new THREE.Mesh(discGeo, mats.discMat);
   discMesh.name = 'NectarDisc';
-  discMesh.position.set(0, 0.01, 0);
+  discMesh.position.set(0, -0.015, 0);
   flowerHead.add(discMesh);
 
   const stamenGroup = new THREE.Group();
@@ -1536,8 +1616,8 @@ export function createSakuyaPottedKit(maxAnisotropy = 8): CultivarPottedKit {
     thornMaterial: mats.thornMaterial,
     createStage: (initialBloom: number): FlowerHeadStage => {
       const built = buildSakuyaFlowerHead(mats, {
-        segsU: 16,
-        segsV: 14,
+        segsU: 22,
+        segsV: 16,
         sepalSegsU: 5,
         sepalSegsV: 10,
         stamenCount: 32,
@@ -1578,8 +1658,8 @@ export function buildSakuyaRose(maxAnisotropy = 8, initialBloom = 0.58): RoseAss
   const { leafMaterial, stemMaterial, thornMaterial } = mats;
 
   const head = buildSakuyaFlowerHead(mats, {
-    segsU: 26,
-    segsV: 26,
+    segsU: 34,
+    segsV: 28,
     sepalSegsU: 8,
     sepalSegsV: 16,
     stamenCount: 66,

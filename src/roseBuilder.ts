@@ -72,7 +72,7 @@ interface PistilSpec {
 }
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5)); // ~137.507764 deg
-const PETAL_COUNT = 34;
+const PETAL_COUNT = 32;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -99,41 +99,29 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Evaluates the radial half-width profile of a Rosa Orientis 'Krabat' (クラバート) petal.
- *
- * Signature silhouette from the reference photos:
- * - Narrow claw at v = 0
- * - Broad angular/pentagonal shoulders peaking around v = 0.50–0.56
- * - Straight-to-slightly-concave upper flanks converging into a sharp triangular 剣弁 tip at v = 1.0
- * Inner petals (t -> 0) stay slightly softer/fuller so they spiral tightly into a high center cone;
- * outer petals (t -> 1) accentuate the dramatic star-pointed diamond silhouette.
+ * Evaluates the FLAT (unfolded) botanical half-width profile of a Rosa Orientis 'Krabat' petal.
+ * Real Krabat 剣弁 petals are broad, lush velvet obovate petals whose upper-left and upper-right
+ * rounded corners fold/roll tightly backward behind two straight diagonal crease lines meeting
+ * at v = 1.0. Keeping the flat profile broad provides substantial velvet ear area to form the
+ * thick rolled-under scrolls and crisp straight-edged 5-pointed star corners in the Oct photos.
  */
 function petalWidthProfile(v: number, t: number): number {
   const vv = clamp01(v);
-  const starFactor = smoothstep(0.18, 0.82, t);
-
-  // Full plush Krabat shoulders peaking fairly high (~0.59–0.66) so the pointed corner
-  // reads like a bold folded velvet handkerchief (~75°–95° apex), never a skinny needle spike!
-  const peakV = lerp(0.66, 0.58, starFactor);
-
-  // Base claw width
-  const claw = lerp(0.16, 0.22, starFactor) * Math.pow(1 - vv, 2.5);
+  const starFactor = smoothstep(0.16, 0.82, t);
+  const peakV = lerp(0.64, 0.55, starFactor);
+  const claw = lerp(0.24, 0.3, starFactor) * Math.pow(1 - vv, 2.0);
 
   if (vv <= peakV) {
-    // Broad lush rising flank from claw to wide shoulder
     const f = vv / peakV;
     const roundedRise = Math.pow(Math.sin(f * Math.PI * 0.5), lerp(0.46, 0.54, starFactor));
-    return Math.max(0, claw + roundedRise * lerp(0.96, 1.04, starFactor));
+    return Math.max(0, claw + roundedRise * lerp(0.98, 1.06, starFactor));
   }
 
-  // Broad upper flank converging cleanly into a crisp velvety triangular corner at v = 1.0
-  const f = (vv - peakV) / (1 - peakV); // 0 at shoulder -> 1 at tip
-  // Inner petals: soft lush rounded-pointed spiral; outer petals: crisp broad velvet 剣弁
-  const power = lerp(0.56, 0.86, starFactor);
-  const flank = Math.pow(1 - f, power);
-  // Subtle tip crispness only at the outermost whorl
-  const crispTip = 1 - Math.pow(f, 3.0) * lerp(0.0, 0.08, starFactor);
-  return Math.max(0, flank * crispTip * lerp(0.96, 1.04, starFactor));
+  const f = (vv - peakV) / (1 - peakV);
+  // Broad lush shoulders (power 0.54..0.76) provide genuine velvet material for the backward roll!
+  const power = lerp(0.54, 0.76, starFactor);
+  const flank = Math.pow(Math.max(0, 1 - f), power);
+  return Math.max(0, flank * lerp(0.98, 1.06, starFactor));
 }
 
 /**
@@ -236,45 +224,50 @@ function updatePetalGeometry(petal: PetalData, bloom: number): void {
   const coreFactor = Math.pow(1 - t, 1.35);
   const outerFactor = Math.pow(t, 1.0);
   const starFactor = smoothstep(0.14, 0.8, t);
+  const outerStarGuard = smoothstep(0.76, 0.98, t);
 
   // Smooth stage curves:
-  // `outerOpen`: begins opening early so half-open displays bold pointed star corners
-  // `coreOpen`: stays tightly spiraled until bloom > 0.54, then unfurls to reveal golden stamens!
-  const outerOpen = Math.pow(bloom, 0.86);
-  const coreOpen = smoothstep(0.54, 1.0, bloom);
-  const openBlend = lerp(coreOpen, outerOpen, smoothstep(0.0, 0.55, t));
+  // `outerOpen`: opens into bold 5-pointed origami velvet stars by exhibition bloom (0.56)
+  // `coreOpen`: stays tightly coiled with ZERO stamens showing at 0.56 (Photos 1 & 3), then reveals golden stamens!
+  const outerOpen = Math.pow(bloom, 0.84);
+  const coreOpen = smoothstep(0.64, 1.0, bloom);
+  const openBlend = lerp(coreOpen, outerOpen, smoothstep(0.0, 0.52, t));
+  const openFold = smoothstep(0.12, 0.52, bloom);
 
-  // Dimensions: broad generous petals with crisp outer star points
-  const height = lerp(0.84, 1.16, Math.pow(t, 0.9)) * heightScale * lerp(0.92, 1.06, bloom);
-  const maxHalfWidth = lerp(0.32, 0.74, Math.pow(t, 0.7)) * widthScale;
+  // Dimensions: tight architectural high center + dramatic long outer 5-pointed velvet star rays
+  const height =
+    (lerp(0.84, 1.18, Math.pow(t, 0.9)) + outerStarGuard * 0.18 * smoothstep(0.22, 0.6, bloom)) *
+    heightScale *
+    lerp(0.92, 1.06, bloom);
+  const maxHalfWidth = lerp(0.36, 0.84, Math.pow(t, 0.64)) * widthScale;
 
-  // Attachment ring on the receptacle dome:
-  // Keeps inner heart lush and closed over the dark floor through half-open,
-  // then opens radially to r=0.205 at bloom=1.0 so the vivid golden stamens shine clearly,
-  // while keeping outer claws seated solidly on the receptacle rim (<= 0.315)!
-  const budRBase = lerp(0.036, 0.248, Math.pow(t, 1.2));
-  const openRBase = lerp(0.205, 0.315, Math.pow(t, 1.05));
+  // Attachment ring on the receptacle dome (snug overlapping claws prevent any green gap at closeup!)
+  const budRBase = lerp(0.022, 0.205, Math.pow(t, 1.2));
+  const openRBase = lerp(0.185, 0.272, Math.pow(t, 1.05));
   const rBase = lerp(budRBase, openRBase, lerp(coreOpen, bloom, smoothstep(0.0, 0.48, t))) + radialJitter;
-  const openOuterDrop = smoothstep(0.72, 1.0, bloom) * Math.pow(t, 1.1) * 0.035;
-  const yBase = lerp(0.125, -0.026, Math.pow(t, 0.85)) - coreOpen * coreFactor * 0.075 - openOuterDrop;
+  const openOuterDrop = smoothstep(0.68, 1.0, bloom) * Math.pow(t, 1.1) * 0.032;
+  const yBase = lerp(0.145, -0.016, Math.pow(t, 0.85)) - coreOpen * coreFactor * 0.08 - openOuterDrop;
 
-  // Tilt angle from vertical (+Y):
-  // Innermost whorls stay tightly upright through half-open (~0.06..0.30 rad),
-  // then open generously at full bloom (~0.84..1.38 rad) so the golden stamens & pistils
-  // shine unmistakably from both top and 3/4 angles!
-  const budTilt = lerp(0.06, 0.32, Math.pow(t, 1.32));
-  const openTilt = lerp(0.84, 1.44, Math.pow(t, 0.86));
-  const tilt = lerp(budTilt, openTilt, openBlend) + tiltJitter * (0.3 + 0.7 * bloom);
+  // Architectural 3-tier Krabat tilt matching Photos 1, 2, 3:
+  // Tight dense upright spiral heart -> bold angled mid pentagon/star walls -> wide outer 5-star rays!
+  const budTilt = lerp(0.04, 0.26, Math.pow(t, 1.32));
+  const exhibitionTilt =
+    lerp(0.05, 0.48, smoothstep(0.0, 0.44, t)) +
+    smoothstep(0.26, 0.84, t) * lerp(0.34, 0.86, smoothstep(0.3, 0.96, t)) +
+    outerStarGuard * 0.26;
+  const fullOpenTilt = lerp(0.84, 1.72, Math.pow(t, 0.82));
+  const tiltStage1 = lerp(budTilt, exhibitionTilt, smoothstep(0.06, 0.56, bloom));
+  const tilt = lerp(tiltStage1, fullOpenTilt, smoothstep(0.56, 1.0, bloom)) + tiltJitter * (0.26 + 0.74 * bloom);
 
-  // Spine curvature angles integrated smoothly along v in [0, 1]
-  // Krabat petals hold a proud firm mid-spine and curl cleanly outward along the sharp 剣弁 tip
-  const bellyBulgeAngle = lerp(0.14, 0.1, t) * lerp(1.0, 0.55, openBlend);
-  const upperCupAngle = lerp(0.26, 0.14, t) * lerp(1.05, 0.42, openBlend);
+  // Firm straight-prow mid-spine with subtle cupped base and crisp outer star spread (Photo 2!)
+  const bellyBulgeAngle = lerp(0.16, 0.12, t) * lerp(1.0, 0.5, openBlend);
+  const upperCupAngle = lerp(0.28, 0.14, t) * lerp(1.05, 0.34, openBlend);
   const baseLipCurl =
-    lerp(0.12, 0.62, Math.pow(t, 0.95)) * lerp(0.14, 0.96, openBlend);
+    lerp(0.08, 0.36, Math.pow(t, 1.0)) * lerp(0.14, 0.88, openBlend) +
+    outerStarGuard * smoothstep(0.2, 0.62, bloom) * 0.16;
 
-  // Cross-sectional wrapping radius (tight bud cone -> wide open star saucer)
-  const baseCupRadius = lerp(0.18, 0.88, Math.pow(t, 1.0)) * lerp(0.86, 1.36, openBlend);
+  // Cross-sectional wrapping radius (tight bud cone -> crisp architectural origami plane)
+  const baseCupRadius = lerp(0.17, 0.96, Math.pow(t, 0.96)) * lerp(0.82, 1.48, openBlend);
 
   // Pre-integrate the central spine arc (sy[j], sz[j]) and local tangent angle phi[j]
   const sy: number[] = new Array(rows);
@@ -288,12 +281,12 @@ function updatePetalGeometry(petal: PetalData, bloom: number): void {
 
   for (let j = 0; j < rows; j++) {
     const v = j / segsV;
-    const cupPhase = smoothstep(0.1, 0.68, v);
-    const lipPhase = Math.pow(smoothstep(0.58, 1.0, v), 1.65);
+    const cupPhase = smoothstep(0.08, 0.62, v);
+    const lipPhase = Math.pow(smoothstep(0.5, 0.98, v), 1.45);
     const phi =
       tilt +
-      bellyBulgeAngle * (1 - smoothstep(0.0, 0.42, v)) -
-      upperCupAngle * Math.sin(cupPhase * Math.PI * 0.84) +
+      bellyBulgeAngle * (1 - smoothstep(0.0, 0.4, v)) -
+      upperCupAngle * Math.sin(cupPhase * Math.PI * 0.86) +
       baseLipCurl * lipPhase;
 
     phiArr[j] = phi;
@@ -302,17 +295,22 @@ function updatePetalGeometry(petal: PetalData, bloom: number): void {
 
     if (j < segsV) {
       const vMid = v + dv * 0.5;
-      const cupMid = smoothstep(0.1, 0.68, vMid);
-      const lipMid = Math.pow(smoothstep(0.58, 1.0, vMid), 1.65);
+      const cupMid = smoothstep(0.08, 0.62, vMid);
+      const lipMid = Math.pow(smoothstep(0.5, 0.98, vMid), 1.45);
       const phiMid =
         tilt +
-        bellyBulgeAngle * (1 - smoothstep(0.0, 0.42, vMid)) -
-        upperCupAngle * Math.sin(cupMid * Math.PI * 0.84) +
+        bellyBulgeAngle * (1 - smoothstep(0.0, 0.4, vMid)) -
+        upperCupAngle * Math.sin(cupMid * Math.PI * 0.86) +
         baseLipCurl * lipMid;
       curY += Math.cos(phiMid) * segLen;
       curZ += Math.sin(phiMid) * segLen;
     }
   }
+
+  // Origami 剣弁 straight-edge triangle reference (engages early across mid-rings for nested velvet stars!)
+  const vFoldStart = lerp(0.46, 0.32, starFactor);
+  const foldStartHalfW = maxHalfWidth * petalWidthProfile(vFoldStart, t);
+  const foldStrength = lerp(0.34, 1.0, smoothstep(0.08, 0.48, t)) * openFold;
 
   for (let j = 0; j < rows; j++) {
     const v = j / segsV;
@@ -331,73 +329,103 @@ function updatePetalGeometry(petal: PetalData, bloom: number): void {
     const tanY = Math.cos(phi);
     const tanZ = Math.sin(phi);
 
-    // Cup radius relaxes outward toward the tip so the sharp corners open crisply
-    const cupRadius = baseCupRadius + v * lerp(0.08, 0.32, t) * lerp(0.55, 1.35, openBlend);
-    const maxWrapAngle = lerp(1.62, 0.7, outerFactor) * lerp(1.06, 0.68, openBlend);
+    // Flatten the upper blade cleanly across mid & outer rings so nested geometric velvet stars pop!
+    const upperFlatten = smoothstep(0.32, 0.84, v) * lerp(0.34, 1.0, starFactor) * openFold;
+    const cupRadius = baseCupRadius + v * lerp(0.1, 0.54, t) * lerp(0.55, 1.54, openBlend);
+    const maxWrapAngle = lerp(1.56, 0.54, outerFactor) * lerp(1.06, 0.52, openBlend);
 
-    // Signature Krabat velvet flank reflex (softer, fuller rolled edges than sharp origami):
-    const shoulderCurlV = Math.pow(smoothstep(0.46, 0.98, v), 1.55);
-    const shoulderCurlStrength =
-      lerp(0.03, 0.2, Math.pow(t, 0.95)) * lerp(0.22, 0.98, openBlend) * height;
+    // === True Botanical Origami 剣弁 Velvet Scroll ===
+    // Straight diagonal fold lines from (foldStartHalfW, vFoldStart) to (0, 1.0) give Krabat's
+    // unmistakable crisp 5-pointed dark-velvet star + nested pentagon mid-rings (Photos 1 & 3),
+    // while generous rounded upper ears roll tightly backward into thick velvet cuffs (Photo 2)!
+    let rollHingeS = 1.0;
+    let rollTotal = 0.0;
+    if (v > vFoldStart && halfW > 1e-5 && foldStrength > 0.02) {
+      const fTri = (v - vFoldStart) / (1 - vFoldStart);
+      // Straight-edged origami triangle (~56..66 deg bold velvet star apex!)
+      const triWidth = foldStartHalfW * Math.pow(Math.max(0, 1 - fTri), 0.96);
+      const targetS = clamp01(triWidth / halfW);
+      const creaseRamp = smoothstep(0.0, 0.18, fTri) * foldStrength;
+      rollHingeS = lerp(1.0, Math.max(0.12, targetS * 0.92), creaseRamp);
+      const tipCleanTaper = 1 - smoothstep(0.92, 1.0, v) * 0.65;
+      rollTotal =
+        smoothstep(0.0, 0.26, fTri) *
+        tipCleanTaper *
+        foldStrength *
+        lerp(1.85, 2.64, smoothstep(0.14, 0.78, t)) *
+        (0.92 + tipPointiness * 0.08);
+    }
 
-    // Gentle velvet lip lift along the upper center tip
-    const apexMask = Math.pow(smoothstep(0.58, 1.0, v), 1.4);
+    const apexMask = Math.pow(smoothstep(0.62, 1.0, v), 1.45);
 
     for (let i = 0; i < cols; i++) {
       const u = i / segsU;
       const s = u * 2 - 1; // -1 .. +1
+      const absS = Math.abs(s);
+      const signS = s < 0 ? -1 : 1;
       const s2 = s * s;
-      // Smoothly rounded absolute value so the 剣弁 fold reads like thick velvet ribbon
-      const smoothAbsS = Math.sqrt(s2 + 0.09) - 0.3;
 
-      // Subtle firm center ridge lifting the velvety triangular point gracefully
-      const tipDome = Math.max(0, 1 - smoothAbsS * 1.15);
-      const tipLift = apexMask * tipDome * tipPointiness * lerp(0.01, 0.03, starFactor) * height;
+      // Subtle firm central keel & apex poise (never pulls into a skinny spike)
+      const tipDome = Math.max(0, 1 - absS * 1.15);
+      const tipLift = apexMask * tipDome * tipPointiness * lerp(0.008, 0.026, starFactor * openFold) * height;
+      const keelCrease =
+        -Math.exp(-s2 / 0.075) * smoothstep(0.42, 0.96, v) * starFactor * openFold * 0.02 * height;
 
-      // Cylindrical cup wrapping (tightly cupped at base/bud -> broadly flat-cupped at open star)
-      const arc = s * halfW;
-      const wrapScale = (0.74 + 0.26 * Math.sin(v * Math.PI * 0.9)) * (0.94 + cupJitter * 0.14);
-      const rawTheta = (arc / Math.max(0.11, cupRadius)) * wrapScale;
+      // 1) Base concave cup across the flat front velvet triangle (up to rollHingeS)
+      const innerAbsS = Math.min(absS, rollHingeS);
+      const arcInner = signS * innerAbsS * halfW;
+      const wrapScale =
+        (0.76 + 0.24 * Math.sin(v * Math.PI * 0.9)) *
+        (0.94 + cupJitter * 0.12) *
+        (1 - upperFlatten * 0.64);
+      const rawTheta = (arcInner / Math.max(0.11, cupRadius)) * wrapScale;
       const thetaWrap = Math.max(-maxWrapAngle, Math.min(maxWrapAngle, rawTheta));
 
       let px = Math.sin(thetaWrap) * cupRadius;
-      px = lerp(px, arc, starFactor * 0.4 * lerp(0.35, 1.0, openBlend));
+      px = lerp(px, arcInner, starFactor * 0.58 * openFold);
+      const cupDepth =
+        -(1 - Math.cos(thetaWrap)) *
+        cupRadius *
+        lerp(0.9, 0.34, outerFactor) *
+        (1 - upperFlatten * 0.58);
 
-      const cupDepth = -(1 - Math.cos(thetaWrap)) * cupRadius * lerp(0.92, 0.46, outerFactor);
+      // 2) C1 Cylindrical Backward Velvet Scroll for the folded upper ears (absS > rollHingeS)
+      let scrollOut = 0;
+      let scrollBackTan = 0;
+      if (absS > rollHingeS && halfW > 1e-5) {
+        const wRoll = (absS - rollHingeS) / Math.max(1e-5, 1 - rollHingeS);
+        const stripLen = (1 - rollHingeS) * halfW;
+        if (rollTotal < 1e-4) {
+          px += signS * wRoll * stripLen;
+        } else {
+          const alpha = wRoll * rollTotal;
+          const rRoll = (stripLen / rollTotal) * 0.86;
+          const dx = rRoll * Math.sin(alpha);
+          const dn = rRoll * (1 - Math.cos(alpha));
+          px += signS * dx;
+          scrollOut = dn * 1.08;
+          scrollBackTan = -dn * 0.4;
+        }
+      }
 
       // Tight inner-bud hug when closed (releases cleanly as `coreOpen` opens!)
-      const conePinch = smoothstep(0.42, 1.0, v) * coreFactor * lerp(0.26, 0.03, coreOpen);
+      const conePinch = smoothstep(0.38, 1.0, v) * coreFactor * lerp(0.28, 0.03, coreOpen);
       px *= 1 - conePinch;
 
-      // Plush rolled-back flanks creating Krabat's bold velvety star corners:
-      const marginRollBlend = lerp(s2, Math.pow(Math.max(0, smoothAbsS), 1.55), starFactor * 0.56);
-      const curlAngle =
-        marginRollBlend * shoulderCurlV * lerp(0.22, 0.86, t) * lerp(0.24, 0.98, openBlend);
-      const flankBack = Math.sin(curlAngle) * shoulderCurlStrength * 0.62;
-      const flankOut = (1 - Math.cos(curlAngle)) * shoulderCurlStrength * 0.68;
-
-      // Slight velvety center point projection outward right near v=1
-      const tipOutward =
-        Math.pow(smoothstep(0.72, 1.0, v), 1.65) *
-        tipDome *
-        lerp(0.006, 0.022, starFactor) *
-        openBlend *
-        height;
-
-      // Subtle low-frequency edge undulation so petals feel alive without losing crisp star form
-      const edgeMask = Math.pow(v, 1.55) * (0.2 + 0.8 * s2);
+      // Subtle low-frequency edge undulation so petals feel organic while keeping razor origami lines
+      const edgeMask = Math.pow(v, 1.65) * (0.2 + 0.8 * s2);
       const ripple =
-        Math.sin(s * 2.8 + rufflePhase + v * 1.8) * ruffleAmp * edgeMask * (0.4 + 0.6 * outerFactor);
+        Math.sin(s * 2.6 + rufflePhase + v * 1.7) * ruffleAmp * 0.4 * edgeMask * (0.4 + 0.6 * outerFactor);
 
-      const normalOffset = cupDepth + flankOut + tipOutward + ripple;
-      const tangentOffset = tipLift - flankBack * 0.34;
+      const normalOffset = cupDepth + scrollOut + keelCrease + ripple;
+      const tangentOffset = tipLift + scrollBackTan;
 
-      let finalX = px * (1 - curlAngle * 0.06 * outerFactor);
+      let finalX = px;
       let finalY = spineY + normY * normalOffset + tanY * tangentOffset;
       let finalZ = spineZ + normZ * normalOffset + tanZ * tangentOffset;
 
-      // Gentle spiral twist so golden-angle petals nest gracefully like the reference photos
-      const spiralTwist = twistOffset * v * lerp(0.9, 0.35, coreOpen) * (0.65 + 0.35 * coreFactor);
+      // Graceful spiral twist so golden-angle petals nest crisply in the high-centered heart
+      const spiralTwist = twistOffset * v * lerp(0.92, 0.32, coreOpen) * (0.68 + 0.32 * coreFactor);
       const cosTw = Math.cos(spiralTwist);
       const sinTw = Math.sin(spiralTwist);
       const tx = finalX * cosTw - finalZ * sinTw;
@@ -780,8 +808,8 @@ function createKrabatMaterials(maxAnisotropy: number): KrabatMaterials {
     metalness: 0.0,
     vertexColors: true,
     sheen: 1.0,
-    sheenColor: new THREE.Color('#900d20'),
-    sheenRoughness: 0.58,
+    sheenColor: new THREE.Color('#a41228'),
+    sheenRoughness: 0.56,
     clearcoat: 0.0,
     side: THREE.DoubleSide,
   });
@@ -1124,7 +1152,7 @@ function buildKrabatFlowerHead(mats: KrabatMaterials, lod: KrabatHeadLod) {
     const heightScale = lerp(0.68, 1.08, smoothstep(0.25, 0.92, bloom));
     let clampedCount = 0;
 
-    stamenGroup.visible = bloom > 0.08;
+    stamenGroup.visible = bloom > 0.62;
 
     for (let i = 0; i < STAMEN_COUNT; i++) {
       const sp = stamenSpecs[i];
@@ -1314,8 +1342,8 @@ export function createKrabatPottedKit(maxAnisotropy = 8): CultivarPottedKit {
     thornMaterial: mats.thornMaterial,
     createStage: (initialBloom: number): FlowerHeadStage => {
       const built = buildKrabatFlowerHead(mats, {
-        segsU: 12,
-        segsV: 10,
+        segsU: 20,
+        segsV: 16,
         sepalSegsU: 4,
         sepalSegsV: 8,
         stamenCount: 32,
@@ -1349,8 +1377,8 @@ export function buildCrimsonRose(maxAnisotropy = 8, initialBloom = 0.56): RoseAs
   const { leafMaterial, stemMaterial, thornMaterial } = mats;
 
   const head = buildKrabatFlowerHead(mats, {
-    segsU: 22,
-    segsV: 24,
+    segsU: 34,
+    segsV: 28,
     sepalSegsU: 8,
     sepalSegsV: 16,
     stamenCount: 84,
