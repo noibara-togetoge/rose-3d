@@ -76,12 +76,13 @@ interface QueenColorKeyframe {
   inner: RGBTuple;
   mid: RGBTuple;
   outer: RGBTuple;
+  collar: RGBTuple;
   claw: RGBTuple;
   rim: RGBTuple;
 }
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5)); // ~137.507764 deg
-const PETAL_COUNT = 72; // Full, formal, symmetrically ordered shallow-cupped rosette
+const PETAL_COUNT = 88; // Lavish, densely folded old-fashioned rosette heart inside a pearl-white guard collar
 const SPINE_SAMPLES = 64;
 
 function clamp01(v: number): number {
@@ -109,44 +110,51 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Botanical color trajectory for David Austin 'Queen of Sweden' (AUStiger):
- * - 0.00 (つぼみ): Warm glowing peach-apricot pink plump ovoid bud with deeper rose-peach outer flush
- * - 0.35 (咲き始め・アプリコットカップ): Radiant soft apricot-pink heart melting into warm blush-pink cup
- * - 0.66 (浅カップ咲き・標準): Luminous soft apricot-blush heart fading gracefully into clear soft shell-pink
- * - 1.00 (満開・澄んだソフトピンク): Pure, clear, luminous soft baby-pink formal shallow-cupped rosette
+ * Photo-calibrated botanical color trajectory for David Austin 'Queen of Sweden' (AUStiger):
+ * - 0.00 (つぼみ): Vivid warm coral-apricot plump ovoid bud clasped tightly by crisp green sepals
+ * - 0.36 (咲き始め): Glowing coral-apricot vortex inside a smooth baby-pink goblet, already ringed
+ *   by broad pearl-blush flaring outer guard petals
+ * - 0.66 (浅カップ咲き・標準): Luminous warm apricot-peach inner folds melting seamlessly into
+ *   clear pastel baby-pink cup walls, framed by pure luminous pearl-white flat outer collar petals
+ * - 1.00 (満開・澄んだソフトピンク): Plush, densely layered clear luminous cool soft rose-pink
+ *   rosette encircled by crisp pearl-white outer guard petals lying wide beneath the cup
  */
 const QUEEN_COLOR_KEYFRAMES: QueenColorKeyframe[] = [
   {
     bloom: 0.0,
-    inner: { r: 0.99, g: 0.54, b: 0.44 },
-    mid: { r: 0.98, g: 0.58, b: 0.54 },
-    outer: { r: 0.94, g: 0.52, b: 0.56 },
-    claw: { r: 0.99, g: 0.64, b: 0.34 },
-    rim: { r: 1.0, g: 0.74, b: 0.7 },
+    inner: { r: 0.98, g: 0.47, b: 0.34 },
+    mid: { r: 0.98, g: 0.53, b: 0.4 },
+    outer: { r: 0.96, g: 0.56, b: 0.46 },
+    collar: { r: 0.94, g: 0.66, b: 0.6 },
+    claw: { r: 0.99, g: 0.56, b: 0.28 },
+    rim: { r: 1.0, g: 0.78, b: 0.7 },
   },
   {
     bloom: 0.36,
-    inner: { r: 0.99, g: 0.58, b: 0.48 },
-    mid: { r: 0.98, g: 0.68, b: 0.66 },
-    outer: { r: 0.98, g: 0.78, b: 0.81 },
-    claw: { r: 0.99, g: 0.68, b: 0.4 },
-    rim: { r: 1.0, g: 0.86, b: 0.86 },
+    inner: { r: 0.99, g: 0.54, b: 0.42 },
+    mid: { r: 0.99, g: 0.72, b: 0.79 },
+    outer: { r: 0.99, g: 0.83, b: 0.88 },
+    collar: { r: 0.98, g: 0.94, b: 0.96 },
+    claw: { r: 0.99, g: 0.62, b: 0.36 },
+    rim: { r: 1.0, g: 0.92, b: 0.95 },
   },
   {
     bloom: 0.66,
-    inner: { r: 0.97, g: 0.57, b: 0.62 },
-    mid: { r: 0.98, g: 0.69, b: 0.76 },
-    outer: { r: 0.98, g: 0.8, b: 0.85 },
-    claw: { r: 0.98, g: 0.66, b: 0.52 },
-    rim: { r: 1.0, g: 0.89, b: 0.92 },
+    inner: { r: 1.0, g: 0.6, b: 0.48 },
+    mid: { r: 1.0, g: 0.71, b: 0.8 },
+    outer: { r: 0.99, g: 0.84, b: 0.89 },
+    collar: { r: 0.99, g: 0.96, b: 0.97 },
+    claw: { r: 1.0, g: 0.64, b: 0.4 },
+    rim: { r: 1.0, g: 0.94, b: 0.96 },
   },
   {
     bloom: 1.0,
-    inner: { r: 0.96, g: 0.62, b: 0.71 },
-    mid: { r: 0.98, g: 0.75, b: 0.83 },
-    outer: { r: 0.99, g: 0.84, b: 0.89 },
-    claw: { r: 0.97, g: 0.7, b: 0.68 },
-    rim: { r: 1.0, g: 0.92, b: 0.95 },
+    inner: { r: 0.99, g: 0.58, b: 0.73 },
+    mid: { r: 1.0, g: 0.71, b: 0.83 },
+    outer: { r: 0.99, g: 0.85, b: 0.91 },
+    collar: { r: 0.99, g: 0.96, b: 0.98 },
+    claw: { r: 0.99, g: 0.66, b: 0.74 },
+    rim: { r: 1.0, g: 0.95, b: 0.97 },
   },
 ];
 
@@ -160,6 +168,9 @@ interface SampledQueenPalette {
   outerR: number;
   outerG: number;
   outerB: number;
+  collarR: number;
+  collarG: number;
+  collarB: number;
   clawR: number;
   clawG: number;
   clawB: number;
@@ -178,6 +189,9 @@ const _paletteScratch: SampledQueenPalette = {
   outerR: 1,
   outerG: 1,
   outerB: 1,
+  collarR: 1,
+  collarG: 1,
+  collarB: 1,
   clawR: 1,
   clawG: 1,
   clawB: 1,
@@ -214,6 +228,10 @@ function sampleQueenPalette(bloom: number, out: SampledQueenPalette): SampledQue
   out.outerR = lerp(k0.outer.r, k1.outer.r, f);
   out.outerG = lerp(k0.outer.g, k1.outer.g, f);
   out.outerB = lerp(k0.outer.b, k1.outer.b, f);
+
+  out.collarR = lerp(k0.collar.r, k1.collar.r, f);
+  out.collarG = lerp(k0.collar.g, k1.collar.g, f);
+  out.collarB = lerp(k0.collar.b, k1.collar.b, f);
 
   out.clawR = lerp(k0.claw.r, k1.claw.r, f);
   out.clawG = lerp(k0.claw.g, k1.claw.g, f);
@@ -344,74 +362,98 @@ function updateQueenPetalGeometryAndColor(
   const cols = segsU + 1;
   const rows = segsV + 1;
 
-  const innerCore = 1 - smoothstep(0.0, 0.36, t);
-  const midChalice = smoothstep(0.18, 0.5, t) * (1 - smoothstep(0.74, 0.96, t));
-  const outerRim = smoothstep(0.68, 0.98, t);
+  const innerCore = 1 - smoothstep(0.0, 0.48, t);
+  const cupWall = smoothstep(0.42, 0.62, t) * (1 - smoothstep(0.78, 0.88, t));
+  const outerCollar = smoothstep(0.8, 0.9, t);
   const outerFactor = Math.pow(t, 0.96);
 
-  // Smooth, coordinated concentric opening (signature formal order of Queen of Sweden!)
-  const outerOpen = Math.pow(bloom, 0.8);
+  // Two-zone Queen of Sweden opening:
+  // Outer pearl-white guard collar petals unfurl early & wide into a flat/horizontal saucer,
+  // while the inner pink cup bowl stays deeply cupped and densely packed with folded silk petals!
+  const collarOpen = Math.pow(bloom, 0.68);
   const midOpen = Math.pow(bloom, 0.92);
-  const coreOpen = smoothstep(0.24, 1.0, bloom);
+  const coreOpen = smoothstep(0.28, 1.0, bloom);
   const openBlend = lerp(
-    coreOpen,
-    lerp(midOpen, outerOpen, smoothstep(0.36, 0.84, t)),
-    smoothstep(0.06, 0.46, t)
+    lerp(coreOpen, midOpen, smoothstep(0.08, 0.56, t)),
+    collarOpen,
+    outerCollar
   );
 
-  // Ordered height & breadth progression: inner petals neatly terraced inside the shallow chalice
-  const baseHeight = lerp(0.56, 1.08, Math.pow(t, 0.64));
-  const height = baseHeight * heightScale * lerp(0.84, 1.04, bloom);
+  // Ordered height & breadth progression:
+  // Dense inner rosette neatly nested inside a rounded goblet wall, framed by extra-broad outer white collar petals!
+  const baseHeight = lerp(0.56, 1.04, Math.pow(t, 0.62)) * (1 + outerCollar * 0.08);
+  const height = baseHeight * heightScale * lerp(0.82, 1.04, bloom);
 
   const maxHalfWidth =
-    lerp(0.26, 0.65, Math.pow(t, 0.56)) * widthScale * lerp(0.88, 1.05, bloom);
+    lerp(0.25, 0.64, Math.pow(t, 0.56)) *
+    (1 + outerCollar * 0.14) *
+    widthScale *
+    lerp(0.86, 1.05, bloom);
 
-  // Tightly ordered receptacle ring keeps concentric whorls crisp & balanced
-  const budRBase = lerp(0.024, 0.22, Math.pow(t, 1.12));
-  const openRBase = lerp(0.036, 0.305, Math.pow(t, 1.02));
+  // Tightly packed concentric receptacle ring keeps the inner rosette globe plump & full
+  const budRBase = lerp(0.022, 0.22, Math.pow(t, 1.12));
+  const openRBase = lerp(0.032, 0.305, Math.pow(t, 1.02));
   const rBase = lerp(budRBase, openRBase, openBlend) + radialJitter;
 
-  // Shallow cup dish floor: gentle bowl terrace from center (slightly raised) to outer rim
+  // Inner rosette sits slightly elevated inside the rounded bowl; outer pearl-white collar drops gently underneath
   const yBase =
-    lerp(0.09, -0.042, Math.pow(t, 0.84)) -
-    openBlend * outerRim * 0.022;
+    lerp(0.105, -0.028, Math.pow(t, 0.82)) -
+    openBlend * outerCollar * 0.055;
 
-  // === Spine Curvature (The Defining Queen of Sweden Shallow-Cup Chalice!) ===
-  // Notice how even at bloom = 1.0, outer petals stop at ~1.44 rad (just above horizontal),
-  // retaining a refined upward-cupped chalice silhouette rather than drooping backward!
+  // === Photo-Matched Two-Zone Spine Curvature (Flat Pearl Collar + Rounded Cupped Globe!) ===
   const budTilt = lerp(0.06, 0.34, Math.pow(t, 1.14));
-  const shallowCupTilt =
-    lerp(0.16, 0.62, smoothstep(0.0, 0.42, t)) +
-    smoothstep(0.34, 1.0, t) * lerp(0.14, 0.66, smoothstep(0.34, 1.0, t));
-  const fullSaucerCupTilt =
-    lerp(0.24, 0.88, smoothstep(0.0, 0.44, t)) +
-    smoothstep(0.34, 1.0, t) * lerp(0.16, 0.6, smoothstep(0.34, 1.0, t));
+
+  // Mid-open (bloom ~0.66, Photos 0, 1, 2):
+  // - inner heart (t=0..0.48): upright tightly folded swirl (0.10 -> 0.44 rad)
+  // - cup wall (t=0.48..0.82): distinct rounded steep goblet wall (0.44 -> 0.82 rad)
+  // - outer collar (t=0.82..1.0): flares WIDE & NEARLY HORIZONTAL (1.36 -> 1.56 rad)!
+  const midInnerAndCupTilt =
+    lerp(0.11, 0.44, smoothstep(0.0, 0.48, t)) +
+    smoothstep(0.42, 0.82, t) * lerp(0.06, 0.4, smoothstep(0.42, 0.82, t));
+  const midCollarTilt = lerp(1.36, 1.56, smoothstep(0.8, 1.0, t));
+  const shallowCupTilt = lerp(midInnerAndCupTilt, midCollarTilt, outerCollar);
+
+  // Full plush rosette (bloom = 1.0, Photos 3 & 4):
+  // - inner & mid rosette opens into a lavish, densely packed rounded pink dome-chalice (0.18 -> 0.96 rad)
+  // - outer pearl-white guard collar stays spread flat-to-slightly-horizontal beneath (1.46 -> 1.64 rad)!
+  const fullInnerAndCupTilt =
+    lerp(0.18, 0.64, smoothstep(0.0, 0.5, t)) +
+    smoothstep(0.44, 0.84, t) * lerp(0.08, 0.42, smoothstep(0.44, 0.84, t));
+  const fullCollarTilt = lerp(1.46, 1.64, smoothstep(0.8, 1.0, t));
+  const fullSaucerCupTilt = lerp(fullInnerAndCupTilt, fullCollarTilt, outerCollar);
 
   const earlyPhase = smoothstep(0.0, 0.66, bloom);
   const latePhase = smoothstep(0.62, 1.0, bloom);
   const baseTilt = lerp(lerp(budTilt, shallowCupTilt, earlyPhase), fullSaucerCupTilt, latePhase);
 
-  // Minimal jitter preserves Queen of Sweden's famed architectural symmetry!
-  const tilt = baseTilt + tiltJitter * lerp(0.25, 0.72, bloom);
+  // Subtle organic jitter inside the densely folded center, crisp poise on the cup wall & collar
+  const tilt = baseTilt + tiltJitter * lerp(0.32, 0.78, bloom) * (1 + innerCore * 0.45);
 
-  // Smooth chalice bowl curve: gentle belly at lower half + persistent graceful inward/upward
-  // cup curve toward the rounded rim (classic English Rose cup!).
+  // Rounded peony-bowl belly on the cup wall + flat-spread poise on the outer white collar!
   const bellyBulgeAngle =
-    lerp(0.22, 0.3, Math.sin(t * Math.PI * 0.85)) * lerp(0.96, 0.56, openBlend);
+    lerp(0.2, 0.34, Math.sin(t * Math.PI * 0.85)) *
+    lerp(0.96, 0.58, openBlend) *
+    (1 - outerCollar * 0.45);
 
-  // Even outermost petals maintain a poised upward-cupped curvature (never flopping limp!)
-  const cupStrength = lerp(0.88, 0.58, outerFactor) * lerp(1.12, 0.54, openBlend);
+  // Strong inward cupping on the rounded cup wall (creating the unmistakable ball-in-saucer globe!)
+  // while the outer pearl-white collar opens flatter & wider underneath!
+  const cupStrength =
+    lerp(
+      lerp(0.96, 0.84, smoothstep(0.0, 0.78, t)),
+      0.32,
+      outerCollar
+    ) * lerp(1.16, 0.62, openBlend);
   const upperInwardCup = cupStrength * cupDepthScale;
 
-  // Very slight delicate lip-softening on the outermost rim only at full bloom
+  // Delicate gentle lip breath on the outermost pearl-white collar petals only
   const baseLipCurl =
-    (outerRim * lerp(0.06, 0.24, outerOpen) + midChalice * smoothstep(0.68, 1.0, bloom) * 0.08) *
-    lerp(0.2, 1.0, bloom);
+    (outerCollar * lerp(0.12, 0.34, collarOpen) + cupWall * smoothstep(0.75, 1.0, bloom) * 0.06) *
+    lerp(0.18, 1.0, bloom);
 
   const baseCupRadius =
-    lerp(0.16, 0.72, Math.pow(t, 0.88)) *
-    lerp(0.84, 1.18, openBlend) *
-    (1 + outerRim * 0.14 * outerOpen);
+    lerp(0.14, 0.68, Math.pow(t, 0.88)) *
+    lerp(0.82, 1.16, openBlend) *
+    (1 + outerCollar * 0.36 * collarOpen);
 
   // Pre-integrate 64-step spine lookup table
   const dv = 1 / SPINE_SAMPLES;
@@ -421,8 +463,8 @@ function updateQueenPetalGeometryAndColor(
 
   const evalPhi = (vv: number): number => {
     const belly = bellyBulgeAngle * (1 - smoothstep(0.0, 0.46, vv));
-    const cupIn = upperInwardCup * Math.pow(smoothstep(0.12, 0.96, vv), 1.08);
-    const lipOut = baseLipCurl * Math.pow(smoothstep(0.74, 1.0, vv), 1.8);
+    const cupIn = upperInwardCup * Math.pow(smoothstep(0.12, 0.96, vv), 1.06);
+    const lipOut = baseLipCurl * Math.pow(smoothstep(0.72, 1.0, vv), 1.75);
     return tilt + belly - cupIn + lipOut;
   };
 
@@ -438,17 +480,29 @@ function updateQueenPetalGeometryAndColor(
     }
   }
 
-  const maxWrapAngle = lerp(1.3, 0.84, outerFactor) * lerp(1.04, 0.76, openBlend);
-  const rimLiftRoll = outerRim * lerp(0.01, 0.036, outerOpen) * height;
+  const maxWrapAngle =
+    lerp(1.36, 0.72, outerFactor) *
+    lerp(1.06, 0.76, openBlend) *
+    (1 - outerCollar * 0.18);
+  const rimLiftRoll = outerCollar * lerp(0.014, 0.048, collarOpen) * height;
 
-  // Color weighting across concentric whorls
-  const innerWeight = 1 - smoothstep(0.08, 0.52, t);
-  const outerWeight = smoothstep(0.46, 0.96, t);
-  const outerGuardClaw = smoothstep(0.76, 1.0, t);
+  // Color weighting across concentric zones:
+  // inner apricot-pink heart -> clear pastel baby-pink cup wall -> pure pearl-white outer collar!
+  const innerWeight = 1 - smoothstep(0.06, 0.46, t);
+  const outerCupWeight = smoothstep(0.48, 0.78, t) * (1 - outerCollar);
+  const collarWeight = outerCollar;
+  const outerGuardClaw = smoothstep(0.82, 1.0, t);
+  // Subtle organic peach-to-pink painterly harmony inside the cup heart at mid bloom (Photos 0 & 2!)
+  const apricotAngleBias =
+    Math.sin(petal.angle * 1.08 + 0.4) *
+    0.16 *
+    innerCore *
+    smoothstep(0.24, 0.55, bloom) *
+    (1 - smoothstep(0.72, 0.96, bloom));
 
   for (let j = 0; j < rows; j++) {
     const v = j / segsV;
-    const rimEdgeV = Math.pow(smoothstep(0.62, 1.0, v), 1.65);
+    const rimEdgeV = Math.pow(smoothstep(0.62, 1.0, v), 1.6);
 
     for (let i = 0; i < cols; i++) {
       const u = i / segsU;
@@ -471,56 +525,61 @@ function updateQueenPetalGeometryAndColor(
       const tanZ = Math.sin(phi);
 
       const cupRadius =
-        baseCupRadius + vEff * lerp(0.04, 0.18, outerRim) * lerp(0.55, 1.15, openBlend);
+        baseCupRadius + vEff * lerp(0.04, 0.24, outerCollar) * lerp(0.55, 1.25, openBlend);
 
       const arc = xNorm * maxHalfWidth;
       const wrapScale = 0.82 + 0.18 * Math.sin(vEff * Math.PI * 0.92);
-      const rawTheta = (arc / Math.max(0.11, cupRadius)) * wrapScale;
+      const rawTheta = (arc / Math.max(0.1, cupRadius)) * wrapScale;
       const thetaWrap = Math.max(-maxWrapAngle, Math.min(maxWrapAngle, rawTheta));
 
       let px = Math.sin(thetaWrap) * cupRadius;
-      px = lerp(px, arc, outerRim * 0.14 * outerOpen);
+      px = lerp(px, arc, outerCollar * 0.34 * collarOpen);
 
-      // Smooth concave chalice cupping around the vertical flower axis
+      // Strong rounded concave cupping inside the goblet; gentler saucer flatness on outer pearl collar
       const cupVertFade = smoothstep(0.06, 0.4, vEff);
       const cupDepth =
         -(1 - Math.cos(thetaWrap)) *
         cupRadius *
-        lerp(0.92, 0.74, outerRim * outerOpen) *
+        lerp(0.94, 0.46, outerCollar * collarOpen) *
         cupVertFade;
 
       // Plump ovoid bud closure when bloom is near 0
       const domeHug =
         smoothstep(0.38, 1.0, vEff) *
-        (1 - outerRim * lerp(0.16, 0.62, openBlend)) *
-        lerp(0.38, 0.03, openBlend);
+        (1 - outerCollar * lerp(0.18, 0.78, openBlend)) *
+        lerp(0.4, 0.02, openBlend);
       px *= 1 - domeHug;
 
-      px += asymBias * vEff * maxHalfWidth * 0.045;
+      px += asymBias * vEff * maxHalfWidth * 0.05;
 
-      // Ultra-refined, silky-smooth rim with only the subtlest organic breath (zero messy frills!)
-      const upperCrownMask = smoothstep(0.34, 0.88, vEff);
-      const crownEdgeMask = Math.pow(v, 1.75) * upperCrownMask * (0.35 + 0.65 * (1 - s2 * 0.45));
-      const gentleRipple =
-        Math.sin(s * ruffleFreq + rufflePhase + vEff * 1.4) *
+      // === Signature Multi-Folded Silk Tissue Center vs Smooth Cup Wall & Collar ===
+      // Inner rosette petals (t < 0.55) have delicate papery inward folds & soft wavy creases
+      // exactly as seen in all 5 reference photos, while the outer cup wall & white collar stay
+      // silky smooth and rounded!
+      const upperCrownMask = smoothstep(0.32, 0.86, vEff);
+      const crownEdgeMask = Math.pow(v, 1.65) * upperCrownMask * (0.32 + 0.68 * (1 - s2 * 0.45));
+      const innerSilkCrease =
+        (Math.sin(s * ruffleFreq * 1.45 + rufflePhase + vEff * 1.5) * 0.72 +
+          Math.sin(s * (ruffleFreq * 2.35) + rufflePhase * 1.7 - vEff * 1.9) * 0.28) *
         ruffleAmp *
-        lerp(0.7, 1.25, innerCore) *
+        lerp(0.85, 4.6, innerCore) *
+        lerp(0.35, 1.0, bloom) *
         crownEdgeMask;
       const softRimRoll = s2 * rimEdgeV * rimLiftRoll * upperCrownMask;
 
       const radialCupZ = cupDepth * (0.84 + 0.16 * Math.abs(normZ));
       const liftCupY = normY * cupDepth * 0.2;
 
-      const surfaceNormalDisp = softRimRoll + gentleRipple;
-      const tangentOffset = -softRimRoll * 0.16;
+      const surfaceNormalDisp = softRimRoll + innerSilkCrease;
+      const tangentOffset = -softRimRoll * 0.16 - innerSilkCrease * 0.22 * innerCore;
 
       let finalX = px;
       let finalY = spineY + liftCupY + normY * surfaceNormalDisp + tanY * tangentOffset;
       let finalZ = spineZ + radialCupZ + normZ * surfaceNormalDisp + tanZ * tangentOffset;
 
-      // Crisp formal spiral nesting in the center heart
+      // Crisp formal spiral nesting in the densely folded center heart
       const spiralTwist =
-        twistOffset * vEff * lerp(0.88, 0.46, openBlend) * (0.45 + 0.55 * innerCore);
+        twistOffset * vEff * lerp(0.92, 0.48, openBlend) * (0.45 + 0.55 * innerCore);
       const cosTw = Math.cos(spiralTwist);
       const sinTw = Math.sin(spiralTwist);
       const tx = finalX * cosTw - finalZ * sinTw;
@@ -533,52 +592,56 @@ function updateQueenPetalGeometryAndColor(
       posArr[idx + 1] = finalY + yBase;
       posArr[idx + 2] = finalZ + rBase;
 
-      // === Dynamic Luminous Apricot-Pink -> Pure Soft-Pink Vertex Color ===
-      // Smoothly blend inner heart -> mid chalice -> outer rim
+      // === Photo-Accurate Color Blending: Warm Apricot-Pink Heart -> Baby-Pink Cup -> Pearl-White Collar ===
       let r = pal.midR;
       let g = pal.midG;
       let b = pal.midB;
 
-      r = lerp(r, pal.innerR, innerWeight);
-      g = lerp(g, pal.innerG, innerWeight);
-      b = lerp(b, pal.innerB, innerWeight);
+      const effInnerW = clamp01(innerWeight + apricotAngleBias);
+      r = lerp(r, pal.innerR, effInnerW);
+      g = lerp(g, pal.innerG, effInnerW);
+      b = lerp(b, pal.innerB, effInnerW);
 
-      r = lerp(r, pal.outerR, outerWeight);
-      g = lerp(g, pal.outerG, outerWeight);
-      b = lerp(b, pal.outerB, outerWeight);
+      r = lerp(r, pal.outerR, outerCupWeight);
+      g = lerp(g, pal.outerG, outerCupWeight);
+      b = lerp(b, pal.outerB, outerCupWeight);
 
-      // Glowing warm apricot-peach nectar glow nestled in the lower cup throat
-      const clawGlow = Math.exp(-Math.pow(vEff / 0.44, 1.55)) * lerp(0.72, 0.14, outerWeight);
+      r = lerp(r, pal.collarR, collarWeight);
+      g = lerp(g, pal.collarG, collarWeight);
+      b = lerp(b, pal.collarB, collarWeight);
+
+      // Glowing warm apricot-peach nectar glow nestled in the lower cup throat (fades cleanly before pearl collar!)
+      const clawGlow = Math.exp(-Math.pow(vEff / 0.46, 1.5)) * lerp(0.76, 0.04, smoothstep(0.25, 0.84, t));
       r = lerp(r, pal.clawR, clawGlow);
       g = lerp(g, pal.clawG, clawGlow);
       b = lerp(b, pal.clawB, clawGlow);
 
-      // Subtle cool celadon-ivory kiss right at the claw of outermost guard petals
-      const guardBase = outerGuardClaw * Math.exp(-Math.pow(vEff / 0.24, 1.8));
-      r = lerp(r, 0.87, guardBase * 0.36);
-      g = lerp(g, 0.9, guardBase * 0.36);
-      b = lerp(b, 0.84, guardBase * 0.36);
+      // Subtle fresh pale celadon-green kiss right at the extreme claw of outermost bud/guard petals
+      const guardBase = outerGuardClaw * Math.exp(-Math.pow(vEff / 0.22, 1.8));
+      r = lerp(r, 0.86, guardBase * 0.32);
+      g = lerp(g, 0.91, guardBase * 0.32);
+      b = lerp(b, 0.84, guardBase * 0.32);
 
-      // Refined sculptural chalice crevice occlusion so concentric petal tiers read clearly from afar
-      const rimRibbon = smoothstep(0.7, 0.99, v) * (0.72 + 0.28 * (1 - absS * 0.38));
-      const creviceOcclusion = lerp(0.62, 1.0, smoothstep(0.06, 0.78, vEff));
-      const tierShade = lerp(0.86, 0.96, t);
-      const shadeMul = lerp(creviceOcclusion * tierShade, 1.0, rimRibbon * 0.88);
+      // Sculptural chalice crevice shading so all 88 tightly folded concentric layers read crisply!
+      const rimRibbon = smoothstep(0.68, 0.99, v) * (0.72 + 0.28 * (1 - absS * 0.38));
+      const creviceOcclusion = lerp(0.64, 1.0, smoothstep(0.06, 0.78, vEff));
+      const tierShade = lerp(0.84, 0.99, t);
+      const shadeMul = lerp(creviceOcclusion * tierShade, 1.0, Math.max(rimRibbon * 0.88, collarWeight * 0.72));
 
-      // Keep shaded crevices warmly tinted (never muddy gray!)
-      r *= lerp(shadeMul, 1.0, 0.32);
+      // Keep shaded inner folds richly warm rose/apricot rather than muddy gray!
+      r *= lerp(shadeMul, 1.0, 0.36);
       g *= lerp(shadeMul, 1.0, 0.04);
-      b *= lerp(shadeMul, 1.0, 0.08);
+      b *= lerp(shadeMul, 1.0, 0.12);
 
-      // Delicate luminous silk-pink catchlight tracing each rounded petal lip
-      const rimStrength = rimRibbon * lerp(0.28, 0.42, t);
+      // Luminous porcelain-white catchlight tracing each rounded petal lip
+      const rimStrength = rimRibbon * lerp(0.28, 0.46, t);
       r = lerp(r, pal.rimR, rimStrength);
       g = lerp(g, pal.rimG, rimStrength);
       b = lerp(b, pal.rimB, rimStrength);
 
-      r += toneJitter * 0.55;
-      g += toneJitter * 0.85;
-      b += toneJitter * 0.8;
+      r += toneJitter * 0.45 * (1 - collarWeight * 0.7);
+      g += toneJitter * 0.75 * (1 - collarWeight * 0.7);
+      b += toneJitter * 0.7 * (1 - collarWeight * 0.7);
 
       _tmpColor.setRGB(clamp01(r), clamp01(g), clamp01(b), THREE.SRGBColorSpace);
       colArr[idx] = _tmpColor.r;
@@ -644,10 +707,10 @@ function updateSepalGeometry(sepal: SepalData, bloom: number): void {
   const cols = segsU + 1;
   const rows = segsV + 1;
 
-  const length = 0.88 * lengthScale;
-  const maxHalfW = 0.132 * widthScale;
+  const length = 1.04 * lengthScale;
+  const maxHalfW = 0.134 * widthScale;
 
-  const baseTilt = lerp(0.32, 2.02, Math.pow(bloom, 0.72));
+  const baseTilt = lerp(0.26, 2.04, Math.pow(bloom, 0.72));
   const extraCurl = lerp(0.2, 1.12, bloom) + curlJitter;
 
   for (let j = 0; j < rows; j++) {
@@ -926,12 +989,12 @@ function createQueenOfSwedenMaterials(maxAnisotropy: number): QueenOfSwedenMater
 
   const BAND_COUNT = 5;
   const petalBands: THREE.MeshPhysicalMaterial[] = [];
-  // Warm peach-rose inner glow softening into luminous pale-pink silk sheen
-  const innerEmissive = new THREE.Color('#d87274');
-  const midEmissive = new THREE.Color('#d692a2');
-  const outerEmissive = new THREE.Color('#c8aeb6');
-  const innerSheen = new THREE.Color('#fbc4bc');
-  const outerSheen = new THREE.Color('#fce6ee');
+  // Glowing warm apricot-rose subsurface sheen in inner folds -> crisp pearl-white outer collar sheen!
+  const innerEmissive = new THREE.Color('#ea8886');
+  const midEmissive = new THREE.Color('#e6a8bc');
+  const outerEmissive = new THREE.Color('#efeaf0');
+  const innerSheen = new THREE.Color('#ffd0c4');
+  const outerSheen = new THREE.Color('#ffffff');
 
   for (let b = 0; b < BAND_COUNT; b++) {
     const bt = b / (BAND_COUNT - 1);
@@ -947,16 +1010,16 @@ function createQueenOfSwedenMaterials(maxAnisotropy: number): QueenOfSwedenMater
       color: new THREE.Color('#ffffff'),
       map: petalTextures.map,
       bumpMap: petalTextures.bumpMap,
-      bumpScale: lerp(0.015, 0.011, bt),
+      bumpScale: lerp(0.015, 0.012, bt),
       roughnessMap: petalTextures.roughnessMap,
       roughness: 1.0,
       metalness: 0.0,
       vertexColors: true,
       emissive: emColor,
-      emissiveIntensity: lerp(0.095, 0.014, Math.pow(bt, 0.84)),
-      sheen: lerp(0.42, 0.28, bt),
+      emissiveIntensity: lerp(0.09, 0.016, Math.pow(bt, 0.84)),
+      sheen: lerp(0.42, 0.26, bt),
       sheenColor: shColor,
-      sheenRoughness: lerp(0.58, 0.68, bt),
+      sheenRoughness: lerp(0.56, 0.66, bt),
       clearcoat: 0.02,
       clearcoatRoughness: 0.62,
       side: THREE.DoubleSide,
@@ -965,22 +1028,23 @@ function createQueenOfSwedenMaterials(maxAnisotropy: number): QueenOfSwedenMater
     materials.push(mat);
   }
 
-  // Cool blue-green MATTE foliage (zero clearcoat, restrained specular, soft glaucous sheen!)
+  // Deep matte dark-emerald / cool forest-green foliage matching the reference photos
   const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#d8eae4'),
+    color: new THREE.Color('#dcebe0'),
     map: leafTextures.map,
     bumpMap: leafTextures.bumpMap,
-    bumpScale: 0.015,
+    bumpScale: 0.017,
     roughnessMap: leafTextures.roughnessMap,
     roughness: 1.0,
     metalness: 0.0,
-    clearcoat: 0.0,
-    specularIntensity: 0.14,
-    specularColor: new THREE.Color('#c8dcd6'),
-    reflectivity: 0.12,
-    sheen: 0.24,
-    sheenColor: new THREE.Color('#6f9c92'),
-    sheenRoughness: 0.86,
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.66,
+    specularIntensity: 0.16,
+    specularColor: new THREE.Color('#c8dcd0'),
+    reflectivity: 0.14,
+    sheen: 0.2,
+    sheenColor: new THREE.Color('#46744e'),
+    sheenRoughness: 0.84,
     side: THREE.DoubleSide,
   });
   materials.push(leafMaterial);
@@ -1118,8 +1182,11 @@ function buildQueenOfSwedenFlowerHead(mats: QueenOfSwedenMaterials, lod: QueenHe
   for (let i = 0; i < petalCount; i++) {
     const t = i / (petalCount - 1);
     const angle = i * GOLDEN_ANGLE;
-    // Ultra-clean symmetrical obovate crown with only the faintest dimple
-    const notchStrength = (0.008 + rng() * 0.014) * (t > 0.25 ? 1.0 : 0.4);
+    // Subtle organic rim dimple on inner petals + occasional delicate cleft on outer white guard collar (Photos 0, 1, 2!)
+    const isOuterCollar = t > 0.8;
+    const notchStrength = isOuterCollar
+      ? 0.014 + rng() * 0.032
+      : (0.008 + rng() * 0.016) * (t > 0.22 ? 1.0 : 0.45);
     const geo = createQueenPetalGeometry(notchStrength, segsU, segsV);
     geometries.push(geo);
 
@@ -1136,17 +1203,17 @@ function buildQueenOfSwedenFlowerHead(mats: QueenOfSwedenMaterials, lod: QueenHe
       index: i,
       t,
       angle,
-      widthScale: 0.94 + rng() * 0.12, // Crisp architectural uniformity!
+      widthScale: 0.94 + rng() * 0.12,
       heightScale: 0.93 + rng() * 0.13,
       cupDepthScale: 0.94 + rng() * 0.12,
-      twistOffset: 0.14 * (1 - t) + 0.012 + (rng() - 0.5) * 0.032,
+      twistOffset: 0.16 * (1 - t) + 0.014 + (rng() - 0.5) * 0.038,
       rufflePhase: rng() * Math.PI * 2,
-      ruffleFreq: 2.0 + rng() * 1.2,
-      ruffleAmp: 0.0032 + rng() * 0.0038, // Smooth porcelain chalice, not ruffled!
-      tiltJitter: (rng() - 0.5) * 0.042,
+      ruffleFreq: 2.2 + rng() * 1.4,
+      ruffleAmp: 0.0046 + rng() * 0.0048, // Amplified smoothly in inner folded silk heart, serene on outer cup!
+      tiltJitter: (rng() - 0.5) * 0.045,
       radialJitter: (rng() - 0.5) * 0.004,
       notchStrength,
-      asymBias: (rng() - 0.5) * 0.35,
+      asymBias: (rng() - 0.5) * 0.36,
       toneJitter: (((i * 37) % 11) / 10 - 0.5) * 0.048,
       segsU,
       segsV,
@@ -1494,7 +1561,7 @@ export function createQueenOfSwedenPottedKit(maxAnisotropy = 8): CultivarPottedK
     thornMaterial: mats.thornMaterial,
     createStage: (initialBloom: number): FlowerHeadStage => {
       const built = buildQueenOfSwedenFlowerHead(mats, {
-        petalCount: 54,
+        petalCount: 64,
         segsU: 11,
         segsV: 7,
         sepalSegsU: 4,

@@ -28,6 +28,7 @@ import { createHommageABarbaraPottedKit } from './hommageABarbaraBuilder';
 import { createChristianDiorPottedKit } from './christianDiorBuilder';
 import { createQueenOfSwedenPottedKit } from './queenOfSwedenBuilder';
 import { createGrahamThomasPottedKit } from './grahamThomasBuilder';
+import { createEbbTidePottedKit } from './ebbTideBuilder';
 import type { RoseAssembly } from './roseBuilder';
 
 export type PottedCultivarKey =
@@ -47,7 +48,8 @@ export type PottedCultivarKey =
   | 'hommageABarbara'
   | 'christianDior'
   | 'queenOfSweden'
-  | 'grahamThomas';
+  | 'grahamThomas'
+  | 'ebbTide';
 
 export interface PottedRoseAssembly extends RoseAssembly {
   /** World-space focus point of a hero bloom/cluster for the closeup camera preset. */
@@ -5160,9 +5162,9 @@ function generateQueenOfSwedenArchitecture(): GeneratedPlantArchitecture {
   const thorns: ThornPlacement[] = [];
 
   const woodyCol = new THREE.Color('#b69c84'); // refined upright woody shrub base
-  const midCaneCol = new THREE.Color('#c8dec8'); // cool sage-green upright cane
-  const youngShootCol = new THREE.Color('#d8eadc'); // glaucous blue-green new stem
-  const pedicelCol = new THREE.Color('#e0d8d4'); // poised pale sage-blush flower neck
+  const midCaneCol = new THREE.Color('#c2dca8'); // fresh crisp green upright cane
+  const youngShootCol = new THREE.Color('#cfe6b2'); // crisp apple-green new stem
+  const pedicelCol = new THREE.Color('#d2e8aa'); // fresh green flower neck (Photos 1 & 4)
 
   const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
   const leafScale = 0.84;
@@ -5708,6 +5710,240 @@ function generateGrahamThomasObeliskArchitecture(): GeneratedPlantArchitecture {
 }
 
 /**
+ * 18. エブタイド (Ebb Tide — Weeks Roses / Tom Carruth, 2006 / WEKsmopur)
+ *     FL (フロリバンダ) · 半横張り・コンパクトでまとまりの良い丸い木立ブッシュ（樹高約0.8〜1.0m）
+ *     ・スモーキーな濃プラム紫の波状カップ〜ロゼット咲き（花径約7〜8cm）を3〜5輪の房咲きで豊かに咲かせる
+ *     ・つぼみの黒紫から濃プラム紫、咲き進みのブルーイング紫まで一株で織りなすコントラスト
+ *     ・健康的で照りのある濃緑の葉が深い紫花を引き立てる
+ */
+function generateEbbTideArchitecture(): GeneratedPlantArchitecture {
+  const rng = mulberry32(200618);
+  const tubes: TubeSpec[] = [];
+  const flowers: FlowerPlacement[] = [];
+  const leaves: CompoundLeafPlacement[] = [];
+  const thorns: ThornPlacement[] = [];
+
+  const woodyCol = new THREE.Color('#b89a82');
+  const midCaneCol = new THREE.Color('#cde0b8');
+  const youngShootCol = new THREE.Color('#dfecc4');
+  const pedicelCol = new THREE.Color('#dab4c4'); // subtle smoky plum flush on flower pedicels
+
+  const crownBase = new THREE.Vector3(0, SOIL_SURFACE_Y + 0.34, 0);
+  const leafScale = 0.88;
+
+  // Compact, well-rounded, bushy upright-to-semi-spreading Floribunda (~0.9-1.0m tall)
+  const caneSpecs = [
+    // Inner upright crown canes building a lush rounded central dome
+    { az: 0.44, tilt: 0.14, len: 5.75, mainCluster: 5, sideBloom: 3, hero: true },
+    { az: 3.58, tilt: 0.17, len: 5.5, mainCluster: 4, sideBloom: 2, hero: false },
+    // Outer semi-spreading canes framing the bush with abundant plum-purple clusters
+    { az: 0.02, tilt: 0.44, len: 5.25, mainCluster: 4, sideBloom: 2, hero: false },
+    { az: 1.24, tilt: 0.5, len: 5.05, mainCluster: 4, sideBloom: 2, hero: false },
+    { az: 2.46, tilt: 0.45, len: 5.3, mainCluster: 4, sideBloom: 3, hero: false },
+    { az: 3.74, tilt: 0.52, len: 4.95, mainCluster: 3, sideBloom: 2, hero: false },
+    { az: 4.98, tilt: 0.46, len: 5.15, mainCluster: 4, sideBloom: 2, hero: false },
+  ];
+
+  caneSpecs.forEach((spec, idx) => {
+    const dx = Math.cos(spec.az);
+    const dz = Math.sin(spec.az);
+    const perpX = -dz;
+    const perpZ = dx;
+    const sway = (idx % 2 === 0 ? 1 : -1) * (0.15 + rng() * 0.1);
+
+    const rOut = Math.sin(spec.tilt) * spec.len;
+    const hUp = Math.cos(spec.tilt) * spec.len;
+
+    const p0 = crownBase.clone().add(new THREE.Vector3(dx * 0.13, -0.04, dz * 0.13));
+    const p1 = p0
+      .clone()
+      .add(
+        new THREE.Vector3(
+          dx * rOut * 0.4 + perpX * sway * 0.38,
+          hUp * 0.4,
+          dz * rOut * 0.4 + perpZ * sway * 0.38
+        )
+      );
+    const p2 = p0
+      .clone()
+      .add(
+        new THREE.Vector3(
+          dx * rOut * 0.78 - perpX * sway * 0.26,
+          hUp * 0.78,
+          dz * rOut * 0.78 - perpZ * sway * 0.26
+        )
+      );
+    const p3 = p0
+      .clone()
+      .add(new THREE.Vector3(dx * rOut * 0.96, hUp * 1.02, dz * rOut * 0.96));
+
+    const caneCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
+    const rBase = 0.068 + rng() * 0.011;
+    const rTop = 0.028;
+
+    tubes.push({
+      curve: caneCurve,
+      rStart: rBase,
+      rEnd: rTop,
+      tubularSegs: 20,
+      radialSegs: 9,
+      colorStart: woodyCol,
+      colorEnd: youngShootCol,
+    });
+
+    populateShootNodes(
+      caneCurve,
+      rBase,
+      rTop,
+      0.42,
+      0.42,
+      0.22,
+      leafScale,
+      5,
+      rng,
+      leaves,
+      thorns,
+      0.58,
+      idx * 1.82,
+      0.48,
+      0.86
+    );
+
+    addClusterInflorescence(
+      caneCurve,
+      rTop,
+      spec.mainCluster,
+      0.295,
+      0.34,
+      youngShootCol,
+      pedicelCol,
+      rng,
+      tubes,
+      flowers,
+      leaves,
+      leafScale,
+      spec.hero
+    );
+
+    if (spec.sideBloom > 0) {
+      const forkPt = caneCurve.getPoint(0.42 + rng() * 0.12);
+      const sAz = spec.az + (idx % 2 === 0 ? 0.58 : -0.58);
+      const sx = Math.cos(sAz);
+      const sz = Math.sin(sAz);
+      const sLen = 2.05 + rng() * 0.42;
+
+      const s1 = forkPt
+        .clone()
+        .add(new THREE.Vector3(sx * sLen * 0.45, sLen * 0.48, sz * sLen * 0.45));
+      const s2 = forkPt
+        .clone()
+        .add(new THREE.Vector3(sx * sLen * 0.76, sLen * 0.85, sz * sLen * 0.76));
+      const subCurve = new THREE.CatmullRomCurve3([forkPt, s1, s2]);
+
+      tubes.push({
+        curve: subCurve,
+        rStart: 0.04,
+        rEnd: 0.023,
+        tubularSegs: 14,
+        radialSegs: 8,
+        colorStart: midCaneCol,
+        colorEnd: youngShootCol,
+      });
+
+      populateShootNodes(
+        subCurve,
+        0.04,
+        0.023,
+        0.4,
+        0.2,
+        0.2,
+        leafScale * 0.92,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.48,
+        idx * 2.7 + 1.1,
+        0.48,
+        0.8
+      );
+
+      addClusterInflorescence(
+        subCurve,
+        0.023,
+        spec.sideBloom,
+        0.275,
+        0.38,
+        youngShootCol,
+        pedicelCol,
+        rng,
+        tubes,
+        flowers,
+        leaves,
+        leafScale * 0.9,
+        false
+      );
+    }
+
+    // Lush healthy dark-green vegetative shoots filling the rounded bush silhouette
+    for (let v = 0; v < 2; v++) {
+      const fT = v === 0 ? 0.24 : 0.5;
+      const lowPt = caneCurve.getPoint(fT);
+      const vAz = spec.az + (v === 0 ? -0.74 : 0.84) * (idx % 2 === 0 ? 1 : -1);
+      const vx = Math.cos(vAz);
+      const vz = Math.sin(vAz);
+      const vLen = v === 0 ? 1.44 : 1.2;
+      const vegCurve = new THREE.CatmullRomCurve3([
+        lowPt,
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.5, vLen * 0.48, vz * vLen * 0.5)),
+        lowPt.clone().add(new THREE.Vector3(vx * vLen * 0.86, vLen * 0.82, vz * vLen * 0.86)),
+      ]);
+      tubes.push({
+        curve: vegCurve,
+        rStart: 0.034,
+        rEnd: 0.017,
+        tubularSegs: 10,
+        radialSegs: 7,
+        colorStart: midCaneCol,
+        colorEnd: youngShootCol,
+      });
+      populateShootNodes(
+        vegCurve,
+        0.034,
+        0.017,
+        0.36,
+        0.13,
+        0.07,
+        leafScale * 0.94,
+        5,
+        rng,
+        leaves,
+        thorns,
+        0.4,
+        idx * 2.4 + v * 2.8,
+        0.46,
+        0.74
+      );
+    }
+  });
+
+  return {
+    tubes,
+    flowers,
+    leaves,
+    thorns,
+    ties: [],
+    potSize: 'tenGo',
+    crownScale: 0.94,
+    rachisRadiusScale: 0.88,
+    usesObelisk: false,
+    totalHeight: 10.6,
+    leafBaseLen: 0.78,
+    leafBaseWidth: 0.5,
+  };
+}
+
+/**
  * Light iterative anti-overlap separation between nearby flower heads so cluster
  * blooms nestle naturally cheek-to-cheek without petals intersecting.
  */
@@ -5860,6 +6096,16 @@ function computeStageBlooms(
       clamp01(Math.pow(b, 0.68) * 1.12),
     ];
   }
+  if (cultivarKey === 'ebbTide') {
+    // Showcase Ebb Tide's iconic smoky-plum to bluing-violet progression simultaneously on one bush:
+    // dark near-black eggplant bud (0) -> deep royal-plum cup (1) -> ruffled smoky plum full bloom (2) -> bluing dusk-violet rosette (3)!
+    return [
+      clamp01(b * 0.18),
+      clamp01(b * 0.54),
+      clamp01(b * 0.96),
+      clamp01(Math.pow(b, 0.66) * 1.14),
+    ];
+  }
   return [
     clamp01(b * 0.42),
     clamp01(b * 0.72),
@@ -5904,6 +6150,8 @@ function createCultivarKit(key: PottedCultivarKey, maxAnisotropy: number): Culti
       return createQueenOfSwedenPottedKit(maxAnisotropy);
     case 'grahamThomas':
       return createGrahamThomasPottedKit(maxAnisotropy);
+    case 'ebbTide':
+      return createEbbTidePottedKit(maxAnisotropy);
   }
 }
 
@@ -5943,6 +6191,8 @@ function generateArchitecture(key: PottedCultivarKey): GeneratedPlantArchitectur
       return generateQueenOfSwedenArchitecture();
     case 'grahamThomas':
       return generateGrahamThomasObeliskArchitecture();
+    case 'ebbTide':
+      return generateEbbTideArchitecture();
   }
 }
 
@@ -6114,7 +6364,8 @@ export function buildPottedRose(
     cultivarKey === 'krabat' ||
     cultivarKey === 'chaleur' ||
     cultivarKey === 'hommageABarbara' ||
-    cultivarKey === 'christianDior';
+    cultivarKey === 'christianDior' ||
+    cultivarKey === 'ebbTide';
   const isWarmYellowGreenFoliage =
     cultivarKey === 'christiana' ||
     cultivarKey === 'pierreDeRonsard' ||
@@ -6124,7 +6375,7 @@ export function buildPottedRose(
   const isFreshBrightGreenFoliage = cultivarKey === 'grahamThomas';
   const lowerCanopyTint = new THREE.Color(
     isBlueGreenMatteFoliage
-      ? '#b2cac4'
+      ? '#a2beb0'
       : isFreshBrightGreenFoliage
         ? '#cee0a8'
         : isDeepCrimsonFoliage
@@ -6135,7 +6386,7 @@ export function buildPottedRose(
   );
   const midCanopyTint = new THREE.Color(
     isBlueGreenMatteFoliage
-      ? '#c8dfd8'
+      ? '#bbd6c4'
       : isFreshBrightGreenFoliage
         ? '#e2f2bc'
         : isDeepCrimsonFoliage
@@ -6148,7 +6399,7 @@ export function buildPottedRose(
     cultivarKey === 'christianDior'
       ? '#dfb4b6'
       : isBlueGreenMatteFoliage
-        ? '#d8ece4'
+        ? '#cfe6ce'
         : isFreshBrightGreenFoliage
           ? '#f2fac6'
           : isDeepCrimsonFoliage

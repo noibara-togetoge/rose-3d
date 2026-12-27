@@ -20,6 +20,7 @@ import { buildHommageABarbaraRose } from './hommageABarbaraBuilder';
 import { buildChristianDiorRose } from './christianDiorBuilder';
 import { buildQueenOfSwedenRose } from './queenOfSwedenBuilder';
 import { buildGrahamThomasRose } from './grahamThomasBuilder';
+import { buildEbbTideRose } from './ebbTideBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
@@ -42,6 +43,7 @@ type CultivarKey =
   | 'hommageABarbara'
   | 'queenOfSweden'
   | 'grahamThomas'
+  | 'ebbTide'
   | 'noibara'
   | 'hamanasu';
 type DisplayMode = 'cut' | 'potted';
@@ -82,6 +84,7 @@ const CULTIVAR_ORDER: CultivarKey[] = [
   'christiana',
   'queenOfSweden',
   'grahamThomas',
+  'ebbTide',
   'noibara',
   'hamanasu',
 ];
@@ -165,6 +168,12 @@ function formatBloomStageBadge(cultivar: CultivarKey, bloom: number): string {
     if (bloom < 0.45) return `開花 ${pct}% · 山吹色ディープカップ`;
     if (bloom < 0.78) return `開花 ${pct}% · 純黄金カップ咲き`;
     return `開花 ${pct}% · クリーム黄金ロゼット満開`;
+  }
+  if (cultivar === 'ebbTide') {
+    if (bloom < 0.16) return `開花 ${pct}% · 黒紫のつぼみ`;
+    if (bloom < 0.45) return `開花 ${pct}% · 濃プラム紫カップ`;
+    if (bloom < 0.78) return `開花 ${pct}% · スモーキープラム八重`;
+    return `開花 ${pct}% · ブルーイング紫ロゼット満開`;
   }
   if (bloom < 0.14) return `開花 ${pct}% · つぼみ`;
   if (bloom < 0.38) return `開花 ${pct}% · 咲き始め`;
@@ -429,6 +438,21 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     potSize: 'tenGo',
     buildCut: buildGrahamThomasRose,
   },
+  ebbTide: {
+    key: 'ebbTide',
+    labelJp: 'エブタイド',
+    dotClass: 'dot-ebb-tide',
+    titleEn: 'Ebb Tide',
+    titleJp: 'ウィークスローズ — 深いスモーキープラム紫の波状カップ〜ロゼット咲き · 中輪房咲き（約7〜8cm）',
+    pottedTitleJp: 'ウィークスローズ — FL（フロリバンダ）· コンパクト半横張り木立 · 濃プラム紫の波状弁房咲き（約7〜8cm）· 10号角深鉢',
+    docTitle: 'Ebb Tide — ウィークスローズ エブタイド 3D',
+    defaultBloom: 0.68,
+    flowerDiameterCm: 7.5,
+    cutScale: 0.8,
+    cutOffsetY: -0.05,
+    potSize: 'tenGo',
+    buildCut: buildEbbTideRose,
+  },
 };
 
 interface CameraPreset {
@@ -651,7 +675,8 @@ function init(): void {
     paramRose === 'hommageABarbara' ||
     paramRose === 'christianDior' ||
     paramRose === 'queenOfSweden' ||
-    paramRose === 'grahamThomas'
+    paramRose === 'grahamThomas' ||
+    paramRose === 'ebbTide'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');

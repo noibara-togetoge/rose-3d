@@ -548,11 +548,15 @@ body.ui-hidden .lil-gui.root {
 }
 
 .dot-queen-of-sweden {
-  background: radial-gradient(circle at 42% 40%, #f9b59e 0%, #f8c6d0 54%, #fce4ec 100%);
+  background: radial-gradient(circle at 42% 40%, #ff9c74 0%, #ffb6d2 48%, #f9f3f6 88%, #ffffff 100%);
 }
 
 .dot-graham-thomas {
   background: radial-gradient(circle at 40% 38%, #e88c00 0%, #f5b400 54%, #ffd838 100%);
+}
+
+.dot-ebb-tide {
+  background: radial-gradient(circle at 38% 36%, #7c3890 0%, #4d1654 52%, #24082c 88%, #180520 100%);
 }
 
 /* lil-gui refined dark glass botanical theme */

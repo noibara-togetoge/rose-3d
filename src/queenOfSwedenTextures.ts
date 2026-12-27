@@ -145,52 +145,48 @@ export function createQueenOfSwedenPetalTextures(anisotropy = 8): ProceduralText
         (veinSignal * 0.3 + striae * 0.09 + fineStriae * 0.045) * veinMask
       );
 
-      // Clean luminous neutral-blush porcelain base (224..246)
-      const clawWarm = Math.exp(-Math.pow(v / 0.25, 1.7));
-      const rimBright = Math.pow(clamp01(Math.max(v, absDu * 1.7)), 2.6);
+      // Clean luminous pearl-porcelain base (232..250) so outer guard collar stays pure
+      // luminous pearl-white while dynamic vertex colors paint the warm apricot-peach throat
+      // and clear luminous rose-pink inner rosette cleanly!
+      const rimBright = Math.pow(clamp01(Math.max(v, absDu * 1.65)), 2.4);
 
-      let r = lerp(228, 242, clamp01(v * 1.15));
-      let g = lerp(222, 239, clamp01(v * 1.15));
-      let b = lerp(222, 240, clamp01(v * 1.15));
-
-      // Subtle warm glow near the claw
-      r = lerp(r, 238, clawWarm * 0.45);
-      g = lerp(g, 224, clawWarm * 0.45);
-      b = lerp(b, 214, clawWarm * 0.45);
+      let r = lerp(232, 245, clamp01(v * 1.15));
+      let g = lerp(230, 244, clamp01(v * 1.15));
+      let b = lerp(232, 246, clamp01(v * 1.15));
 
       // Translucent silk-porcelain luminescence along thin rounded petal margin
-      r = lerp(r, 249, rimBright * 0.42);
-      g = lerp(g, 247, rimBright * 0.42);
-      b = lerp(b, 248, rimBright * 0.42);
+      r = lerp(r, 252, rimBright * 0.44);
+      g = lerp(g, 251, rimBright * 0.44);
+      b = lerp(b, 252, rimBright * 0.44);
 
-      // Subtle delicate vein shading
-      r -= combinedVein * 4.5;
+      // Delicate translucent fanning radial vein shading (clearly visible on outer white petals!)
+      r -= combinedVein * 6.5;
       g -= combinedVein * 8.2;
-      b -= combinedVein * 6.8;
+      b -= combinedVein * 7.2;
 
-      const mottle = (nLo - 0.5) * 4.8 + (nMid - 0.5) * 3.2 + (nHi - 0.5) * 2.0;
-      r = Math.max(206, Math.min(252, r + mottle));
-      g = Math.max(198, Math.min(251, g + mottle * 0.96));
-      b = Math.max(198, Math.min(251, b + mottle * 0.96));
+      const mottle = (nLo - 0.5) * 4.2 + (nMid - 0.5) * 2.8 + (nHi - 0.5) * 1.8;
+      r = Math.max(214, Math.min(254, r + mottle));
+      g = Math.max(210, Math.min(253, g + mottle * 0.98));
+      b = Math.max(212, Math.min(254, b + mottle * 0.98));
 
-      // Silky fine bump: gentle pillow curve + crisp micro-veins
+      // Silky fine bump: gentle pillow curve + crisp radial fanning micro-veins
       const pillow = Math.sin(clamp01(v) * Math.PI) * 0.055;
       const bump = clamp01(
         0.5 +
           pillow +
-          (combinedVein - 0.24) * 0.21 +
+          (combinedVein - 0.24) * 0.24 +
           (nMid - 0.5) * 0.08 +
-          (nHi - 0.5) * 0.13 +
+          (nHi - 0.5) * 0.12 +
           fineGrain
       );
 
-      // Refined silk-satin roughness (0.58..0.73) for soft diffused chalice sheen
+      // Refined silk-satin roughness (0.56..0.72) for luminous porcelain petal sheen
       const rough = clamp01(
-        0.63 +
-          (1 - rimBright) * 0.055 +
+        0.6 +
+          (1 - rimBright) * 0.058 +
           combinedVein * 0.045 +
           (nMid - 0.5) * 0.045 +
-          (nHi - 0.5) * 0.035
+          (nHi - 0.5) * 0.032
       );
 
       const idx = (py * size + px) * 4;
@@ -287,42 +283,43 @@ export function createQueenOfSwedenLeafTextures(anisotropy = 8): ProceduralTextu
 
       const totalVein = clamp01(midrib * 0.94 + lateralVein * 0.7);
 
-      // Cool blue-green / sage-glaucous English Rose foliage (clearly distinct from glossy warm-green HT leaves!)
-      const baseGrad = lerp(0.87, 1.07, clamp01(v * 0.78 + 0.14));
-      const glaucousBloom = clamp01(nLo * 0.55 + (1 - absDu * 1.3) * 0.25);
-      let r = (46 + nLo * 11 + nMid * 5 + glaucousBloom * 6) * baseGrad;
-      let g = (76 + nLo * 14 + nMid * 6 + glaucousBloom * 7) * baseGrad;
-      let b = (56 + nLo * 12 + nMid * 5 + glaucousBloom * 9) * baseGrad;
+      // Deep, rich matte dark-emerald / cool forest-green foliage (matches real photos!)
+      // Provides rich velvety dark-green contrast behind the luminous pearl-white & soft-pink blooms
+      const baseGrad = lerp(0.84, 1.08, clamp01(v * 0.78 + 0.14));
+      const glaucousBloom = clamp01(nLo * 0.5 + (1 - absDu * 1.35) * 0.25);
+      let r = (24 + nLo * 9 + nMid * 4.5 + glaucousBloom * 4) * baseGrad;
+      let g = (58 + nLo * 15 + nMid * 6.5 + glaucousBloom * 6) * baseGrad;
+      let b = (30 + nLo * 8 + nMid * 4.0 + glaucousBloom * 5) * baseGrad;
 
-      // Soft pale sage-celadon veins
-      r = lerp(r, 98, totalVein * 0.46);
-      g = lerp(g, 126, totalVein * 0.48);
-      b = lerp(b, 96, totalVein * 0.46);
+      // Crisp natural forest-sage veins (subtly lighter along midrib, recessed along lateral veins)
+      r = lerp(r, 64, totalVein * 0.42);
+      g = lerp(g, 102, totalVein * 0.44);
+      b = lerp(b, 50, totalVein * 0.36);
 
-      // Subtle English Rose rose-bronze kiss right along the finely serrated outer margin
-      const edgeBand = Math.pow(clamp01((absDu - 0.36) / 0.14), 1.8) * Math.sin(clamp01(v) * Math.PI);
-      r = lerp(r, 112, edgeBand * 0.28);
-      g = lerp(g, 74, edgeBand * 0.22);
-      b = lerp(b, 68, edgeBand * 0.2);
+      // Very subtle delicate serration edge highlight
+      const edgeBand = Math.pow(clamp01((absDu - 0.38) / 0.12), 2.0) * Math.sin(clamp01(v) * Math.PI);
+      r = lerp(r, 72, edgeBand * 0.18);
+      g = lerp(g, 92, edgeBand * 0.18);
+      b = lerp(b, 54, edgeBand * 0.14);
 
-      r = Math.max(18, Math.min(188, r - net * 4.5));
-      g = Math.max(30, Math.min(205, g - net * 6.0));
-      b = Math.max(24, Math.min(182, b - net * 4.5));
+      r = Math.max(10, Math.min(152, r - net * 5.0));
+      g = Math.max(22, Math.min(176, g - net * 7.2));
+      b = Math.max(12, Math.min(138, b - net * 4.8));
 
-      const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.13;
+      const cushion = Math.sin(clamp01(Math.cos(phase * 0.5)) * Math.PI) * 0.15;
       const bump = clamp01(
-        0.56 +
+        0.57 +
           cushion -
-          lateralVein * 0.34 -
-          midrib * 0.38 -
-          net * 0.22 +
+          lateralVein * 0.36 -
+          midrib * 0.4 -
+          net * 0.24 +
           (nHi - 0.5) * 0.08
       );
 
-      // Distinctly MATTE glaucous foliage (roughness 0.75..0.93 — no glossy plastic shine!)
+      // Distinctly MATTE velvety dark-green foliage (roughness 0.72..0.89 — natural, non-plastic!)
       const rough = clamp01(
-        0.79 +
-          totalVein * 0.09 +
+        0.74 +
+          totalVein * 0.1 +
           net * 0.05 +
           (nMid - 0.5) * 0.07 +
           (nHi - 0.5) * 0.05
