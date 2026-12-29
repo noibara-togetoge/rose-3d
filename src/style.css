@@ -559,6 +559,14 @@ body.ui-hidden .lil-gui.root {
   background: radial-gradient(circle at 38% 36%, #7c3890 0%, #4d1654 52%, #24082c 88%, #180520 100%);
 }
 
+.dot-grafin-diana {
+  background: radial-gradient(circle at 42% 40%, #ef1468 0%, #c40a4e 46%, #5a0624 80%, #300314 100%);
+}
+
+.dot-novalis {
+  background: radial-gradient(circle at 38% 36%, #9d82d4 0%, #b8a4e4 52%, #dad0f4 88%, #ece6fa 100%);
+}
+
 /* lil-gui refined dark glass botanical theme */
 .lil-gui.root {
   position: fixed !important;

@@ -21,6 +21,8 @@ import { buildChristianDiorRose } from './christianDiorBuilder';
 import { buildQueenOfSwedenRose } from './queenOfSwedenBuilder';
 import { buildGrahamThomasRose } from './grahamThomasBuilder';
 import { buildEbbTideRose } from './ebbTideBuilder';
+import { buildGrafinDianaRose } from './grafinDianaBuilder';
+import { buildNovalisRose } from './novalisBuilder';
 import { buildPottedRose, PottedRoseAssembly } from './pottedBuilder';
 import type { PotSizeKey } from './potAndObelisk';
 import { kelvinToColor } from './colorTemp';
@@ -44,6 +46,8 @@ type CultivarKey =
   | 'queenOfSweden'
   | 'grahamThomas'
   | 'ebbTide'
+  | 'grafinDiana'
+  | 'novalis'
   | 'noibara'
   | 'hamanasu';
 type DisplayMode = 'cut' | 'potted';
@@ -82,6 +86,8 @@ const CULTIVAR_ORDER: CultivarKey[] = [
   'simsalabim',
   'apricotChiffon',
   'christiana',
+  'grafinDiana',
+  'novalis',
   'queenOfSweden',
   'grahamThomas',
   'ebbTide',
@@ -174,6 +180,18 @@ function formatBloomStageBadge(cultivar: CultivarKey, bloom: number): string {
     if (bloom < 0.45) return `開花 ${pct}% · 濃プラム紫カップ`;
     if (bloom < 0.78) return `開花 ${pct}% · スモーキープラム八重`;
     return `開花 ${pct}% · ブルーイング紫ロゼット満開`;
+  }
+  if (cultivar === 'grafinDiana') {
+    if (bloom < 0.16) return `開花 ${pct}% · 黒紫のつぼみ`;
+    if (bloom < 0.45) return `開花 ${pct}% · 濃ワイン紫カップ`;
+    if (bloom < 0.78) return `開花 ${pct}% · 紫紅・半剣弁高芯`;
+    return `開花 ${pct}% · 濃紫紅ロゼット満開`;
+  }
+  if (cultivar === 'novalis') {
+    if (bloom < 0.16) return `開花 ${pct}% · 淡紫のつぼみ`;
+    if (bloom < 0.45) return `開花 ${pct}% · 藤色・宝珠弁カップ`;
+    if (bloom < 0.78) return `開花 ${pct}% · 澄んだ藤色ロゼット`;
+    return `開花 ${pct}% · 反り返り藤色満開`;
   }
   if (bloom < 0.14) return `開花 ${pct}% · つぼみ`;
   if (bloom < 0.38) return `開花 ${pct}% · 咲き始め`;
@@ -453,6 +471,36 @@ const CULTIVARS: Record<CultivarKey, CultivarMeta> = {
     potSize: 'tenGo',
     buildCut: buildEbbTideRose,
   },
+  grafinDiana: {
+    key: 'grafinDiana',
+    labelJp: 'グレーフィン ディアナ',
+    dotClass: 'dot-grafin-diana',
+    titleEn: 'Gräfin Diana',
+    titleJp: 'コルデス（パルフュマ / ADR）— 黒紫の蕾から濃ワイン紫紅の半剣弁高芯〜ロゼット咲き · 濃緑照り葉 · 大輪（約10〜11cm）',
+    pottedTitleJp: 'コルデス（パルフュマ / ADR）— HT / S（横張り木立シュラブ）· 強健濃緑照り葉 · 濃ワイン紫紅の大輪咲き（約10〜11cm）· 10号角深鉢',
+    docTitle: 'Gräfin Diana — コルデス グレーフィン・ディアナ 3D',
+    defaultBloom: 0.62,
+    flowerDiameterCm: 10.8,
+    cutScale: 0.94,
+    cutOffsetY: -0.14,
+    potSize: 'tenGo',
+    buildCut: buildGrafinDianaRose,
+  },
+  novalis: {
+    key: 'novalis',
+    labelJp: 'ノヴァーリス',
+    dotClass: 'dot-novalis',
+    titleEn: 'Novalis',
+    titleJp: 'コルデス（メルヘンローゼン / ADR）— 澄んだ青みの藤色・宝珠弁カップ〜80枚超の多弁ロゼット咲き · 中大輪房咲き（約9〜10cm）',
+    pottedTitleJp: 'コルデス（メルヘンローゼン / ADR）— FL / S（直立木立ブッシュ）· 澄んだ藤色の宝珠弁多弁ロゼット房咲き（約9〜10cm）· 10号角深鉢',
+    docTitle: 'Novalis — コルデス ノヴァーリス 3D',
+    defaultBloom: 0.66,
+    flowerDiameterCm: 9.5,
+    cutScale: 0.9,
+    cutOffsetY: -0.08,
+    potSize: 'tenGo',
+    buildCut: buildNovalisRose,
+  },
 };
 
 interface CameraPreset {
@@ -676,7 +724,9 @@ function init(): void {
     paramRose === 'christianDior' ||
     paramRose === 'queenOfSweden' ||
     paramRose === 'grahamThomas' ||
-    paramRose === 'ebbTide'
+    paramRose === 'ebbTide' ||
+    paramRose === 'grafinDiana' ||
+    paramRose === 'novalis'
       ? paramRose
       : 'apricotChiffon';
   const paramBg = params.get('bg');
@@ -884,7 +934,8 @@ function init(): void {
               : state.cultivar === 'enchantedPeace' ||
                   state.cultivar === 'sakuya' ||
                   state.cultivar === 'lilienthal' ||
-                  state.cultivar === 'simsalabim'
+                  state.cultivar === 'simsalabim' ||
+                  state.cultivar === 'novalis'
                 ? 0.94
               : state.cultivar === 'apricotChiffon' ||
                   state.cultivar === 'hamanasu' ||
